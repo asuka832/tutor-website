@@ -57,13 +57,12 @@ function Hero() {
         <span className="ml-auto font-mono text-xs text-dusk">简介</span>
       </div>
       <div className="flex gap-4 p-5">
-        <img
-          src="/images/portrait.jpg"
-          alt="梅杰"
-          width={192}
-          height={192}
-          className="size-24 shrink-0 rounded-lg object-cover object-top"
-        />
+        <div
+          className="grid size-24 shrink-0 place-items-center rounded-lg bg-kraft text-3xl font-semibold"
+          aria-hidden
+        >
+          {site.portrait}
+        </div>
         <div className="min-w-0">
           <h1 className="text-3xl font-semibold tracking-tight">{site.tutor}</h1>
           <p className="mt-1 font-serif text-sm text-stone italic">

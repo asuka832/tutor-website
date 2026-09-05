@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Menu } from "lucide-react";
+import { Menu, Phone } from "lucide-react";
 import { useBook } from "@/components/site/forms";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -22,7 +22,7 @@ function NavLinks({
   className?: string;
 }) {
   return (
-    <nav className={className} aria-label="页面">
+    <nav className={className} aria-label="页面导航">
       {nav.map((item) => (
         <a
           key={item.href}
@@ -43,10 +43,16 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-paper">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6 md:h-16 md:px-10">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-6 md:h-16 md:px-10">
         <Logo />
-        <NavLinks className="hidden items-center gap-8 md:flex" />
-        <div className="flex items-center gap-2">
+        <NavLinks className="hidden items-center gap-6 lg:flex" />
+        <div className="flex items-center gap-2 sm:gap-3">
+          <a
+            href="#contact"
+            className="hidden font-mono text-xs text-stone transition-colors duration-150 hover:text-ink md:inline"
+          >
+            微信 {site.wechat}
+          </a>
           <Button
             size="sm"
             className="hidden sm:inline-flex"
@@ -54,12 +60,17 @@ export function Header() {
           >
             预约试听
           </Button>
+          <Button asChild variant="ghost" size="sm" className="px-2 sm:hidden">
+            <a href={`tel:${site.phone}`} aria-label="打电话">
+              <Phone className="size-4" />
+            </a>
+          </Button>
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button
                 variant="ghost"
                 size="sm"
-                className="px-2 md:hidden"
+                className="px-2 lg:hidden"
                 aria-label="打开菜单"
               >
                 <Menu className="size-4" />
@@ -72,6 +83,13 @@ export function Header() {
                   className="flex flex-col gap-5 text-base"
                   onClick={() => setOpen(false)}
                 />
+                <div className="grid gap-2 text-sm">
+                  <p>微信 {site.wechat}</p>
+                  <a href={`tel:${site.phone}`}>电话 {site.phoneDisplay}</a>
+                  <a href={`mailto:${site.email}`} className="break-all">
+                    邮箱 {site.email}
+                  </a>
+                </div>
                 <Button
                   className="w-full"
                   onClick={() => {

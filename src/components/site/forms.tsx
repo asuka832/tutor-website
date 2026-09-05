@@ -203,12 +203,12 @@ export function BookProvider({ children }: { children: ReactNode }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <p className="font-mono text-micro tracking-mark text-dusk uppercase">
-              Trial lesson
+            <p className="font-mono text-micro tracking-wide text-dusk">
+              试听
             </p>
             <DialogTitle>预约一次试听</DialogTitle>
             <DialogDescription>
-              留下联系方式即可。试听按 50 分钟课时进行：不合适不收费，继续则按半价。
+              留联系方式即可。试听 50 分钟：不合适不收费，继续则按半价。
             </DialogDescription>
           </DialogHeader>
           <BookForm key={formId} />

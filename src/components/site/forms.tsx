@@ -111,13 +111,13 @@ function SelectField({
         id={id}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="flex h-11 w-full items-center justify-between rounded-md border border-line bg-paper px-3 text-left text-sm outline-none focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15"
+        className="flex h-11 w-full items-center justify-between rounded-md border border-line bg-paper px-3 text-left text-sm outline-none transition-[transform,border-color,box-shadow] duration-150 ease-snappy focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15 active:scale-[0.99]"
         onClick={() => setOpen((v) => !v)}
       >
         <span>{value}</span>
         <ChevronDown
           className={cn(
-            "size-4 text-dusk transition-transform duration-150",
+            "size-4 text-dusk transition-transform duration-200 ease-snappy",
             open && "rotate-180",
           )}
         />
@@ -125,7 +125,7 @@ function SelectField({
       {open ? (
         <ul
           role="listbox"
-          className="absolute z-50 mt-1 w-full overflow-hidden rounded-xl border border-line bg-paper py-1 shadow-hard"
+          className="menu-enter absolute z-50 mt-1 w-full overflow-hidden rounded-xl border border-line bg-paper py-1 shadow-hard"
         >
           {options.map((item) => (
             <li key={item}>
@@ -134,7 +134,7 @@ function SelectField({
                 role="option"
                 aria-selected={item === value}
                 className={cn(
-                  "flex min-h-10 w-full items-center px-3 text-left text-sm hover:bg-kraft",
+                  "flex min-h-10 w-full items-center px-3 text-left text-sm transition-colors duration-150 ease-snappy hover:bg-kraft",
                   item === value && "bg-kraft font-medium",
                 )}
                 onClick={() => {

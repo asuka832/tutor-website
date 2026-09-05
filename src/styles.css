@@ -40,6 +40,10 @@
   --shadow-hard: 0 1px 2px rgb(24 24 27 / 0.06);
   --shadow-nudge: 0 1px 2px rgb(24 24 27 / 0.06);
   --shadow-border: 0 0 0 1px rgb(228 228 231);
+
+  --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-move: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @layer base {
@@ -51,6 +55,14 @@
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
     }
   }
 
@@ -77,5 +89,29 @@
   h2,
   h3 {
     text-wrap: balance;
+  }
+}
+
+@layer utilities {
+  .menu-enter {
+    transform-origin: top center;
+    animation: menu-enter 180ms var(--ease-snappy) both;
+  }
+
+  @keyframes menu-enter {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .menu-enter {
+      animation: none;
+    }
   }
 }

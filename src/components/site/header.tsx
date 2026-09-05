@@ -27,7 +27,7 @@ function NavLinks({
           key={item.href}
           href={item.href}
           onClick={onClick}
-          className="inline-flex min-h-10 items-center text-sm text-stone hover:text-ink"
+          className="inline-flex min-h-10 items-center text-sm text-stone transition-colors duration-150 ease-snappy hover:text-ink"
         >
           {item.label}
         </a>

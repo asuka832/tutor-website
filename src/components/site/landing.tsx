@@ -118,7 +118,7 @@ function Overview() {
               {"href" in row && row.href ? (
                 <a
                   href={row.href}
-                  className="flex min-h-11 items-center gap-3 px-4 py-2.5 text-sm hover:bg-kraft"
+                  className="flex min-h-11 items-center gap-3 px-4 py-2.5 text-sm transition-colors duration-150 ease-snappy hover:bg-kraft"
                 >
                   {inner}
                 </a>
@@ -171,7 +171,7 @@ function Chips() {
             <a
               key={item.label}
               href={item.href}
-              className="inline-flex h-9 items-center rounded-full border border-line px-3 text-sm hover:bg-kraft"
+              className="inline-flex h-9 items-center rounded-full border border-line px-3 text-sm transition-colors duration-150 ease-snappy hover:bg-kraft"
             >
               {item.label} {item.value}
             </a>
@@ -287,8 +287,9 @@ function Faq() {
           >
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
               {item.q}
-              <span className="text-dusk group-open:hidden">+</span>
-              <span className="hidden text-dusk group-open:inline">−</span>
+              <span className="text-dusk transition-transform duration-200 ease-snappy group-open:rotate-45">
+                +
+              </span>
             </summary>
             <p className="px-4 pb-3 text-sm text-stone">{item.a}</p>
           </details>

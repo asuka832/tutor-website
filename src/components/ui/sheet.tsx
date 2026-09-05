@@ -14,7 +14,10 @@ const SheetOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
-    className={cn("fixed inset-0 z-50 bg-ink/40", className)}
+    className={cn(
+      "fixed inset-0 z-50 bg-ink/40 duration-200 ease-snappy data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      className,
+    )}
     {...props}
   />
 ));
@@ -29,13 +32,13 @@ const SheetContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed inset-y-0 right-0 z-50 flex h-full w-full max-w-sm flex-col border-l border-line bg-paper p-6 text-ink",
+        "fixed inset-y-0 right-0 z-50 flex h-full w-full max-w-sm flex-col border-l border-line bg-paper p-6 text-ink duration-200 ease-drawer data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
         className,
       )}
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute top-4 right-4 rounded-sm p-1 text-stone transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/30">
+      <DialogPrimitive.Close className="absolute top-4 right-4 rounded-md p-1 text-stone transition-[transform,color] duration-150 ease-snappy hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/30 active:scale-[0.92]">
         <X className="size-4" />
         <span className="sr-only">关闭</span>
       </DialogPrimitive.Close>

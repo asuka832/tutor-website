@@ -8,7 +8,7 @@ import { nav, site } from "@/lib/content";
 function Logo() {
   return (
     <a href="#top" className="text-sm font-semibold tracking-tight text-ink">
-      {site.tutor}
+      {site.tutorEn}
     </a>
   );
 }

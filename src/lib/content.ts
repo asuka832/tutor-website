@@ -2,6 +2,7 @@ export const site = {
   name: "澄堂",
   nameEn: "Cheng Tang",
   tutor: "梅杰",
+  tutorEn: "Major",
   tagline: "高中数理化家教",
   eyebrow: "高中数理化 · 一对一与小班",
   portrait: "梅",

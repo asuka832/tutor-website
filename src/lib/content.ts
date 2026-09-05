@@ -17,6 +17,13 @@ export const site = {
   bio: "高考后开始上课，两年多，带过十几个学生。一对一或小班。武汉、贵州福泉可以面授，也可以线上。一节 50 分钟。试听不合适不收费，继续则半价。",
 };
 
+export const gaokao = {
+  year: "2024",
+  province: "贵州",
+  result: "考入华中科技大学生物信息学基地班",
+  scores: [] as { label: string; value: string }[],
+};
+
 export const contacts = [
   { label: "微信", value: site.wechat },
   {
@@ -32,6 +39,7 @@ export const contacts = [
 ] as const;
 
 export const nav = [
+  { href: "#about", label: "关于" },
   { href: "#practice", label: "授课" },
   { href: "#notes", label: "资料" },
   { href: "#voices", label: "评价" },

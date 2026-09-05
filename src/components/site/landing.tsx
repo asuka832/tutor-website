@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { AskForm, useBook } from "@/components/site/forms";
 import { Button } from "@/components/ui/button";
-import { contacts, faqs, notes, site, subjects, voices } from "@/lib/content";
+import { contacts, faqs, gaokao, notes, site, subjects, voices } from "@/lib/content";
 
 function Shell({ children }: { children: ReactNode }) {
   return (
@@ -130,6 +130,33 @@ function Overview() {
           );
         })}
       </ul>
+    </Panel>
+  );
+}
+
+function About() {
+  return (
+    <Panel title="关于" id="about">
+      <div className="px-4 py-4">
+        <p className="text-sm leading-relaxed text-stone">{site.bio}</p>
+      </div>
+      <div className="border-t border-line px-4 py-4">
+        <p className="text-xs text-dusk">高考</p>
+        <p className="mt-2 text-sm">
+          {gaokao.year} · {gaokao.province}
+        </p>
+        <p className="mt-1 text-sm text-stone">{gaokao.result}</p>
+        {gaokao.scores.length > 0 ? (
+          <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {gaokao.scores.map((item) => (
+              <div key={item.label}>
+                <dt className="text-xs text-dusk">{item.label}</dt>
+                <dd className="text-sm font-medium">{item.value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+      </div>
     </Panel>
   );
 }
@@ -302,6 +329,7 @@ export function Landing() {
       <Shell>
         <Hero />
         <Overview />
+        <About />
         <Chips />
         <Practice />
         <Notes />

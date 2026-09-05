@@ -64,7 +64,8 @@ function Hero() {
           {site.portrait}
         </div>
         <div className="min-w-0">
-          <h1 className="text-3xl font-semibold tracking-tight">{site.tutor}</h1>
+          <p className="text-sm text-stone">你好 👋</p>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight">{site.tutor}</h1>
           <p className="mt-1 font-serif text-sm text-stone italic">
             {site.lede}
           </p>

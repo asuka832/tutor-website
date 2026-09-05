@@ -2,49 +2,50 @@
 @import "tw-animate-css";
 
 @theme {
-  --font-sans: "Outfit", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
-  --font-mono: "Space Mono", ui-monospace, "SFMono-Regular", monospace;
+  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "IBM Plex Serif", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
-  --color-paper: #fafaf7;
-  --color-kraft: #f2efe8;
-  --color-card: #fffefa;
-  --color-ink: #1f1b16;
-  --color-stone: #625c51;
-  --color-dusk: #625c51;
-  --color-line: #1a1714;
-  --color-line-soft: #ded9cf;
-  --color-line-ink: #1a1714;
-  --color-clay: #a9472e;
-  --color-clay-dark: #843521;
-  --color-portrait-from: #e9dfd0;
-  --color-portrait-to: #d8c7b4;
+  --color-paper: #ffffff;
+  --color-kraft: #f4f4f5;
+  --color-card: #ffffff;
+  --color-ink: #18181b;
+  --color-stone: #52525b;
+  --color-dusk: #71717a;
+  --color-line: #e4e4e7;
+  --color-line-soft: #f4f4f5;
+  --color-line-ink: #27272a;
+  --color-clay: #18181b;
+  --color-clay-dark: #18181b;
+  --color-stop: #ff5f57;
+  --color-wait: #febc2e;
+  --color-go: #28c840;
+  --color-dot: #d4d4d8;
 
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 6px;
-  --radius-lg: 6px;
-  --radius-xl: 6px;
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
 
-  --text-display: clamp(2.75rem, 5vw, 4.5rem);
-  --text-lede: 1.125rem;
-  --text-section: clamp(1.75rem, 3vw, 2.25rem);
-  --leading-display: 1.15;
-  --tracking-mark: 0.12em;
+  --text-display: 2rem;
+  --text-lede: 1rem;
+  --text-section: 0.875rem;
+  --leading-display: 1.2;
+  --tracking-mark: 0.02em;
 
-  --max-width-page: 90rem;
-  --spacing-page: clamp(1.25rem, 8.3vw, 7.5rem);
+  --max-width-page: 42rem;
+  --spacing-page: 1.25rem;
 
-  --shadow-hard: 4px 4px 0 #1a1714;
-  --shadow-nudge: 3px 3px 0 #1a1714;
-  --shadow-border: 2px 2px 0 #1a1714;
+  --shadow-hard: 0 1px 2px rgb(24 24 27 / 0.06);
+  --shadow-nudge: 0 1px 2px rgb(24 24 27 / 0.06);
+  --shadow-border: 0 0 0 1px rgb(228 228 231);
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -54,14 +55,16 @@
   }
 
   body {
-    background: var(--color-paper);
     color: var(--color-ink);
     font-family: var(--font-sans);
-    line-height: 1.7;
+    line-height: 1.6;
+    background-color: var(--color-kraft);
+    background-image: radial-gradient(var(--color-dot) 1px, transparent 1px);
+    background-size: 18px 18px;
   }
 
   ::selection {
-    background: var(--color-clay-dark);
+    background: var(--color-ink);
     color: var(--color-paper);
   }
 
@@ -74,18 +77,5 @@
   h2,
   h3 {
     text-wrap: balance;
-    font-family: var(--font-serif);
-    font-weight: 700;
-  }
-
-  p {
-    text-wrap: pretty;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .nudge:hover {
-    transform: none;
-    box-shadow: none;
   }
 }

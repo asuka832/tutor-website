@@ -1,36 +1,47 @@
 import type { ReactNode } from "react";
-import { Download, Phone } from "lucide-react";
+import {
+  BookOpen,
+  Download,
+  GraduationCap,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Phone,
+  Users,
+} from "lucide-react";
 import { AskForm, useBook } from "@/components/site/forms";
 import { Button } from "@/components/ui/button";
-import {
-  contacts,
-  facts,
-  faqs,
-  notes,
-  site,
-  subjects,
-  voices,
-} from "@/lib/content";
+import { contacts, faqs, notes, site, subjects, voices } from "@/lib/content";
 
-function Container({
-  children,
-  className = "",
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
+function Shell({ children }: { children: ReactNode }) {
   return (
-    <div className={`mx-auto w-full max-w-page px-page ${className}`.trim()}>
+    <div className="mx-auto flex w-full max-w-page flex-col gap-4 px-page py-4 md:py-8">
       {children}
     </div>
   );
 }
 
-function Eyebrow({ children }: { children: ReactNode }) {
+function Panel({
+  children,
+  title,
+  id,
+}: {
+  children: ReactNode;
+  title?: string;
+  id?: string;
+}) {
   return (
-    <p className="font-mono text-xs tracking-mark text-clay-dark uppercase">
+    <section
+      id={id}
+      className="scroll-mt-16 overflow-hidden rounded-xl border border-line bg-paper"
+    >
+      {title ? (
+        <div className="border-b border-line px-4 py-2.5">
+          <h2 className="text-sm font-medium">{title}</h2>
+        </div>
+      ) : null}
       {children}
-    </p>
+    </section>
   );
 }
 
@@ -38,255 +49,232 @@ function Hero() {
   const { openBook } = useBook();
 
   return (
-    <section className="mx-auto flex max-w-page flex-col items-center justify-between gap-12 px-page py-16 md:flex-row md:gap-16 md:py-24">
-      <div className="flex min-w-0 max-w-xl flex-col gap-6">
-        <Eyebrow>{site.eyebrow}</Eyebrow>
-        <h1 className="font-serif text-display leading-display font-bold tracking-tight">
-          {site.tutor}
-        </h1>
-        <p className="max-w-lg text-lede leading-relaxed text-stone">
-          {site.lede}
-        </p>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <Button onClick={openBook}>预约试听</Button>
-          <Button asChild variant="ghost">
-            <a href="#notes">下载课件</a>
-          </Button>
-        </div>
-        <div id="contact" className="scroll-mt-20 grid gap-1 text-sm">
-          {contacts.map((item) => (
-            <p key={item.label}>
-              <span className="text-stone">{item.label}</span>
-              <span className="mx-2 text-stone">·</span>
-              {"href" in item && item.href ? (
-                <a href={item.href} className="break-all hover:underline">
-                  {item.value}
-                </a>
-              ) : (
-                <span className="break-all">{item.value}</span>
-              )}
-            </p>
-          ))}
-        </div>
+    <Panel>
+      <div className="flex items-center gap-1.5 border-b border-line px-4 py-2">
+        <span className="size-2.5 rounded-full bg-stop" aria-hidden />
+        <span className="size-2.5 rounded-full bg-wait" aria-hidden />
+        <span className="size-2.5 rounded-full bg-go" aria-hidden />
+        <span className="ml-auto font-mono text-xs text-dusk">简介</span>
       </div>
-      <div className="flex w-full max-w-sm flex-col items-center gap-3 md:w-80">
+      <div className="flex gap-4 p-5">
         <div
-          className="grid aspect-square w-full place-items-end justify-center overflow-hidden rounded-sm border-2 border-line bg-linear-to-br from-portrait-from to-portrait-to shadow-hard"
+          className="grid size-24 shrink-0 place-items-center rounded-lg bg-kraft text-3xl font-semibold"
           aria-hidden
         >
-          <span className="mb-6 font-serif text-display font-bold leading-none">
-            {site.portrait}
-          </span>
+          {site.portrait}
         </div>
-        <p className="text-center text-sm text-stone">{site.caption}</p>
+        <div className="min-w-0">
+          <h1 className="text-3xl font-semibold tracking-tight">{site.tutor}</h1>
+          <p className="mt-1 font-serif text-sm text-stone italic">
+            {site.lede}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button size="sm" onClick={openBook}>
+              预约试听
+            </Button>
+            <Button asChild variant="ghost" size="sm">
+              <a href="#notes">下载课件</a>
+            </Button>
+          </div>
+        </div>
       </div>
-    </section>
+    </Panel>
   );
 }
 
-function Featured() {
-  const { openBook } = useBook();
+function Overview() {
+  const rows = [
+    { icon: GraduationCap, label: site.school },
+    { icon: BookOpen, label: site.eyebrow },
+    { icon: Users, label: "一对一 / 小班 · 50 分钟" },
+    { icon: MapPin, label: `${site.location} · 线上也可` },
+    { icon: MessageCircle, label: `微信 ${site.wechat}` },
+    {
+      icon: Phone,
+      label: site.phoneDisplay,
+      href: `tel:${site.phone}`,
+    },
+    {
+      icon: Mail,
+      label: site.email,
+      href: `mailto:${site.email}`,
+    },
+  ];
 
   return (
-    <section>
-      <Container className="pb-16">
-        <button
-          type="button"
-          onClick={openBook}
-          className="nudge grid w-full overflow-hidden rounded-sm border-2 border-line bg-card text-left shadow-hard transition-[transform,box-shadow] duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 md:grid-cols-2"
-        >
-          <div className="flex flex-col gap-3 p-6 md:p-8">
-            <Eyebrow>试听</Eyebrow>
-            <h2 className="font-serif text-section">
-              不合适不收费，留下则半价
-            </h2>
-            <p className="text-stone">
-              一节 50 分钟。一对一或小班，线上或武汉、福泉面授。目前仍有名额。
-            </p>
-            <p className="text-sm text-stone">
-              {facts.map((item, i) => (
-                <span key={item.label}>
-                  {i > 0 ? <span className="mx-2">·</span> : null}
-                  {item.label} {item.value}
-                </span>
-              ))}
-            </p>
-            <span className="mt-2 font-semibold">去预约 →</span>
-          </div>
-          <div className="min-h-48 border-t-2 border-line md:border-t-0 md:border-l-2">
-            <img
-              src="/images/desk.jpg"
-              alt=""
-              className="h-full w-full object-cover"
-              width={1792}
-              height={1008}
-            />
-          </div>
-        </button>
-      </Container>
-    </section>
+    <Panel title="概况" id="contact">
+      <ul>
+        {rows.map((row) => {
+          const Icon = row.icon;
+          const inner = (
+            <>
+              <Icon className="size-4 shrink-0 text-dusk" aria-hidden />
+              <span className="min-w-0 break-all">{row.label}</span>
+            </>
+          );
+          return (
+            <li key={row.label} className="border-b border-line last:border-b-0">
+              {"href" in row && row.href ? (
+                <a
+                  href={row.href}
+                  className="flex min-h-11 items-center gap-3 px-4 py-2.5 text-sm hover:bg-kraft"
+                >
+                  {inner}
+                </a>
+              ) : (
+                <div className="flex min-h-11 items-center gap-3 px-4 py-2.5 text-sm">
+                  {inner}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Panel>
+  );
+}
+
+function Chips() {
+  return (
+    <Panel title="联系">
+      <div className="flex flex-wrap gap-2 p-4">
+        {contacts.map((item) =>
+          "href" in item && item.href ? (
+            <a
+              key={item.label}
+              href={item.href}
+              className="inline-flex h-9 items-center rounded-full border border-line px-3 text-sm hover:bg-kraft"
+            >
+              {item.label} {item.value}
+            </a>
+          ) : (
+            <span
+              key={item.label}
+              className="inline-flex h-9 items-center rounded-full border border-line px-3 text-sm"
+            >
+              {item.label} {item.value}
+            </span>
+          ),
+        )}
+      </div>
+    </Panel>
   );
 }
 
 function Practice() {
   return (
-    <section id="practice" className="scroll-mt-20 pb-16">
-      <Container>
-        <h2 className="font-serif text-section">授课</h2>
-        <ul className="mt-8 grid gap-6 md:grid-cols-3">
-          {subjects.map((item) => (
-            <li
-              key={item.index}
-              className="rounded-sm border-2 border-line bg-card p-6 shadow-hard"
-            >
-              <Eyebrow>{item.meta}</Eyebrow>
-              <h3 className="mt-3 font-serif text-2xl">{item.title}</h3>
-              <p className="mt-3 text-stone">{item.body}</p>
-            </li>
-          ))}
-        </ul>
-      </Container>
-    </section>
-  );
-}
-
-function Voices() {
-  return (
-    <section id="voices" className="scroll-mt-20 pb-16">
-      <Container>
-        <h2 className="font-serif text-section">评价</h2>
-        <ul className="mt-8 grid gap-6 md:grid-cols-2">
-          {voices.map((item) => (
-            <li
-              key={item.name}
-              className="rounded-sm border-2 border-line bg-card p-6 shadow-hard"
-            >
-              <blockquote>
-                <p className="font-serif text-xl leading-relaxed">
-                  {item.quote}
-                </p>
-                <footer className="mt-4 text-sm text-stone">
-                  {item.name}
-                  <span className="mx-2">·</span>
-                  {item.detail}
-                </footer>
-              </blockquote>
-            </li>
-          ))}
-        </ul>
-      </Container>
-    </section>
+    <Panel title="授课" id="practice">
+      <ul>
+        {subjects.map((item) => (
+          <li
+            key={item.index}
+            className="border-b border-line px-4 py-4 last:border-b-0"
+          >
+            <div className="flex items-baseline justify-between gap-3">
+              <h3 className="text-sm font-medium">{item.title}</h3>
+              <span className="text-xs text-dusk">{item.meta}</span>
+            </div>
+            <p className="mt-1 text-sm text-stone">{item.body}</p>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 
 function Notes() {
   return (
-    <section id="notes" className="scroll-mt-20 pb-16">
-      <Container>
-        <h2 className="font-serif text-section">课件与笔记</h2>
-        <p className="mt-3 max-w-xl text-stone">
-          公开讲义可以直接下载。完整课后资料发给在读学生。
-        </p>
-        <ul className="mt-8 divide-y divide-line-soft border-y border-line-soft">
-          {notes.map((item) => (
-            <li
-              key={item.href}
-              className="flex items-center justify-between gap-4 py-4"
-            >
-              <div className="min-w-0">
-                <p className="truncate font-medium">{item.title}</p>
-                <p className="mt-1 font-mono text-xs tracking-mark text-clay-dark">
-                  {item.kind} · {item.pages} · {item.updated}
-                </p>
-              </div>
-              <Button asChild variant="ghost" size="sm">
-                <a href={item.href} download={item.filename}>
-                  下载
-                  <Download className="size-3.5" />
-                </a>
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </Container>
-    </section>
+    <Panel title="课件与笔记" id="notes">
+      <ul>
+        {notes.map((item) => (
+          <li
+            key={item.href}
+            className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0"
+          >
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium">{item.title}</p>
+              <p className="text-xs text-dusk">
+                {item.kind} · {item.pages}
+              </p>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <a href={item.href} download={item.filename}>
+                下载
+                <Download className="size-3.5" />
+              </a>
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+function Voices() {
+  return (
+    <Panel title="评价" id="voices">
+      <ul>
+        {voices.map((item) => (
+          <li
+            key={item.name}
+            className="border-b border-line px-4 py-4 last:border-b-0"
+          >
+            <blockquote>
+              <p className="font-serif text-sm italic leading-relaxed">
+                {item.quote}
+              </p>
+              <footer className="mt-2 text-xs text-dusk">
+                {item.name} · {item.detail}
+              </footer>
+            </blockquote>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 
 function Ask() {
   return (
-    <section id="ask" className="scroll-mt-20 pb-16">
-      <Container>
-        <div className="rounded-sm border-2 border-line bg-kraft p-6 shadow-hard md:p-8">
-          <Eyebrow>提问</Eyebrow>
-          <h2 className="mt-3 font-serif text-section">有问题直接写</h2>
-          <p className="mt-3 max-w-xl text-stone">
-            卡住的题、上课方式，都可以。着急就加微信 {site.wechat}，或打电话{" "}
-            {site.phoneDisplay}。
-          </p>
-          <div className="mt-6">
-            <AskForm />
-          </div>
-        </div>
-      </Container>
-    </section>
+    <Panel title="提问" id="ask">
+      <div className="p-4">
+        <p className="mb-4 text-sm text-stone">
+          卡住的题、上课方式，写在这里。着急加微信 {site.wechat}，或打电话{" "}
+          {site.phoneDisplay}。
+        </p>
+        <AskForm />
+      </div>
+    </Panel>
   );
 }
 
 function Faq() {
   return (
-    <section className="pb-8">
-      <Container>
-        <h2 className="font-serif text-section">常见问题</h2>
-        <div className="mt-6 divide-y divide-line-soft border-y border-line-soft">
-          {faqs.map((item) => (
-            <details key={item.q} className="group py-4">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 text-left font-medium [&::-webkit-details-marker]:hidden">
-                {item.q}
-                <span className="text-stone transition-transform duration-200 group-open:rotate-45">
-                  +
-                </span>
-              </summary>
-              <p className="mt-2 text-stone">{item.a}</p>
-            </details>
-          ))}
-        </div>
-      </Container>
-    </section>
+    <Panel title="常见问题">
+      <div>
+        {faqs.map((item) => (
+          <details
+            key={item.q}
+            className="group border-b border-line last:border-b-0"
+          >
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+              {item.q}
+              <span className="text-dusk group-open:hidden">+</span>
+              <span className="hidden text-dusk group-open:inline">−</span>
+            </summary>
+            <p className="px-4 pb-3 text-sm text-stone">{item.a}</p>
+          </details>
+        ))}
+      </div>
+    </Panel>
   );
 }
 
 function Footer() {
   return (
-    <footer className="mt-8 border-t-2 border-line bg-ink text-paper">
-      <Container className="grid gap-10 py-12 md:grid-cols-3">
-        <div>
-          <p className="font-serif text-2xl font-bold">{site.tutor}</p>
-          <p className="mt-2 text-sm text-paper/70">{site.school}</p>
-        </div>
-        <div className="text-sm">
-          <p className="font-mono text-xs tracking-mark text-paper/50">联系</p>
-          <ul className="mt-3 grid gap-1">
-            {contacts.map((item) => (
-              <li key={item.label}>
-                {item.label}{" "}
-                {"href" in item && item.href ? (
-                  <a href={item.href} className="hover:underline">
-                    {item.value}
-                  </a>
-                ) : (
-                  item.value
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="text-sm text-paper/70">
-          <p>{site.location} · 线上也可</p>
-          <p className="mt-2">{site.seats}</p>
-        </div>
-      </Container>
-    </footer>
+    <p className="px-1 pb-4 text-center text-xs text-dusk">
+      {site.tutor} · {site.name} · {site.school}
+    </p>
   );
 }
 
@@ -294,7 +282,7 @@ function MobileDock() {
   const { openBook } = useBook();
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-line bg-paper pb-[env(safe-area-inset-bottom)] sm:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden">
       <div className="grid grid-cols-2 gap-2 p-3">
         <Button asChild variant="ghost">
           <a href={`tel:${site.phone}`}>
@@ -311,14 +299,17 @@ function MobileDock() {
 export function Landing() {
   return (
     <>
-      <Hero />
-      <Featured />
-      <Practice />
-      <Notes />
-      <Voices />
-      <Ask />
-      <Faq />
-      <Footer />
+      <Shell>
+        <Hero />
+        <Overview />
+        <Chips />
+        <Practice />
+        <Notes />
+        <Voices />
+        <Ask />
+        <Faq />
+        <Footer />
+      </Shell>
       <MobileDock />
     </>
   );

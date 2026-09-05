@@ -188,9 +188,17 @@ export function BookForm() {
 
 export function BookProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [formId, setFormId] = useState(0);
 
   return (
-    <BookCtx.Provider value={{ openBook: () => setOpen(true) }}>
+    <BookCtx.Provider
+      value={{
+        openBook: () => {
+          setFormId((n) => n + 1);
+          setOpen(true);
+        },
+      }}
+    >
       {children}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
@@ -203,7 +211,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
               留下联系方式即可。试听约 45 分钟，用来彼此确认，不收费。
             </DialogDescription>
           </DialogHeader>
-          <BookForm />
+          <BookForm key={formId} />
         </DialogContent>
       </Dialog>
     </BookCtx.Provider>

@@ -13,7 +13,7 @@ export const Route = createRootRoute({
       { title: APP_NAME },
       {
         name: "description",
-        content: "梅杰，华中科技大学。高中数学、物理、化学。微信 asuka_832，电话 153 2964 7698。",
+        content: "梅杰，华中科技大学（985、双一流）。高中数学、物理、化学。微信 asuka_832，电话 153 2964 7698。",
       },
       { name: "theme-color", content: "#f4f4f5" },
     ],

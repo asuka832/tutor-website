@@ -1,0 +1,278 @@
+import {
+  createContext,
+  useContext,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { ChevronDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { site, slotOptions, subjectOptions } from "@/lib/content";
+
+type BookFields = {
+  name: string;
+  contact: string;
+  subject: string;
+  slot: string;
+  note: string;
+};
+
+const emptyBook: BookFields = {
+  name: "",
+  contact: "",
+  subject: subjectOptions[0],
+  slot: slotOptions[0],
+  note: "",
+};
+
+const BookCtx = createContext<{ openBook: () => void }>({
+  openBook: () => {},
+});
+
+export function useBook() {
+  return useContext(BookCtx);
+}
+
+function persist(key: string, row: Record<string, string>) {
+  try {
+    const prev = JSON.parse(localStorage.getItem(key) ?? "[]") as unknown[];
+    localStorage.setItem(
+      key,
+      JSON.stringify([...prev, { ...row, at: new Date().toISOString() }]),
+    );
+  } catch {
+    /* ignore quota / private mode */
+  }
+}
+
+function Field({
+  id,
+  label,
+  children,
+}: {
+  id: string;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      {children}
+    </div>
+  );
+}
+
+function SelectField({
+  id,
+  value,
+  onChange,
+  options,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: readonly string[];
+}) {
+  return (
+    <div className="relative">
+      <select
+        id={id}
+        className="flex h-11 w-full appearance-none rounded-sm border border-line bg-paper px-3 pr-10 text-sm text-ink outline-none focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {options.map((item) => (
+          <option key={item} value={item}>
+            {item}
+          </option>
+        ))}
+      </select>
+      <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-stone" />
+    </div>
+  );
+}
+
+export function BookForm() {
+  const [fields, setFields] = useState<BookFields>(emptyBook);
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState(false);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!fields.name.trim() || !fields.contact.trim()) {
+      setError("请填写姓名与联系方式。");
+      return;
+    }
+    persist("chengtang-bookings", fields);
+    setSent(true);
+    setError("");
+  }
+
+  if (sent) {
+    return (
+      <div className="rounded-lg border border-line bg-kraft/60 px-5 py-6" role="status">
+        <p className="font-serif text-xl">已收到。会在一天内回复你。</p>
+        <p className="mt-2 text-sm text-stone">
+          试听约 45 分钟，用来确认是否合适，不是推销。
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="grid gap-4">
+      <Field id="book-name" label="姓名">
+        <Input
+          id="book-name"
+          value={fields.name}
+          autoComplete="name"
+          onChange={(e) => setFields({ ...fields, name: e.target.value })}
+        />
+      </Field>
+      <Field id="book-contact" label="微信 / 手机">
+        <Input
+          id="book-contact"
+          value={fields.contact}
+          autoComplete="tel"
+          onChange={(e) => setFields({ ...fields, contact: e.target.value })}
+        />
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="book-subject" label="科目">
+          <SelectField
+            id="book-subject"
+            value={fields.subject}
+            onChange={(subject) => setFields({ ...fields, subject })}
+            options={subjectOptions}
+          />
+        </Field>
+        <Field id="book-slot" label="时段">
+          <SelectField
+            id="book-slot"
+            value={fields.slot}
+            onChange={(slot) => setFields({ ...fields, slot })}
+            options={slotOptions}
+          />
+        </Field>
+      </div>
+      <Field id="book-note" label="想先说的（选填）">
+        <Textarea
+          id="book-note"
+          rows={3}
+          className="min-h-24"
+          value={fields.note}
+          onChange={(e) => setFields({ ...fields, note: e.target.value })}
+        />
+      </Field>
+      {error ? (
+        <p className="text-sm text-clay" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <Button type="submit" className="w-full sm:w-auto">
+        提交预约
+      </Button>
+    </form>
+  );
+}
+
+export function BookProvider({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <BookCtx.Provider value={{ openBook: () => setOpen(true) }}>
+      {children}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <p className="font-mono text-micro tracking-mark text-dusk uppercase">
+              Trial lesson
+            </p>
+            <DialogTitle>预约一次试听</DialogTitle>
+            <DialogDescription>
+              留下联系方式即可。试听约 45 分钟，用来彼此确认，不收费。
+            </DialogDescription>
+          </DialogHeader>
+          <BookForm />
+        </DialogContent>
+      </Dialog>
+    </BookCtx.Provider>
+  );
+}
+
+export function AskForm() {
+  const [name, setName] = useState("");
+  const [contact, setContact] = useState("");
+  const [question, setQuestion] = useState("");
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState(false);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!question.trim() || !contact.trim()) {
+      setError("请填写联系方式与问题。");
+      return;
+    }
+    persist("chengtang-asks", { name, contact, question });
+    setSent(true);
+    setError("");
+  }
+
+  if (sent) {
+    return (
+      <div className="rounded-lg border border-line bg-paper px-5 py-6" role="status">
+        <p className="font-serif text-xl">问题已记下。</p>
+        <p className="mt-2 text-sm text-stone">
+          会按收到的顺序回复。着急的话，也可以直接发微信 {site.wechat}。
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="grid gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="ask-name" label="姓名（选填）">
+          <Input
+            id="ask-name"
+            value={name}
+            autoComplete="name"
+            onChange={(e) => setName(e.target.value)}
+          />
+        </Field>
+        <Field id="ask-contact" label="微信 / 邮箱">
+          <Input
+            id="ask-contact"
+            value={contact}
+            autoComplete="email"
+            onChange={(e) => setContact(e.target.value)}
+          />
+        </Field>
+      </div>
+      <Field id="ask-q" label="问题">
+        <Textarea
+          id="ask-q"
+          placeholder="卡住的题、授课方式，或想先了解的事。"
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+        />
+      </Field>
+      {error ? (
+        <p className="text-sm text-clay" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <Button type="submit">送出问题</Button>
+    </form>
+  );
+}

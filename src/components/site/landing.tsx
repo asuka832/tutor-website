@@ -56,7 +56,7 @@ function Hero() {
           讲清楚。
         </h1>
         <p className="rise-2 mt-8 max-w-xl font-serif text-lede leading-relaxed text-stone">
-          一对一授课。数学、物理与写作。把每一个卡住的地方拆开，再拼回去。
+          {site.lede}
         </p>
         <div className="rise-3 mt-10 flex flex-col gap-3 sm:flex-row sm:items-center">
           <Button size="lg" onClick={openBook}>
@@ -127,8 +127,8 @@ function About() {
         </div>
         <div className="md:col-span-6 md:col-start-7">
           <p className="font-serif text-lg leading-relaxed text-paper/80">
-            {site.tutor}任教八年，往来于中学课堂与大学先修。{site.name}
-            同时只接待有限的学生，所以每个卡住的地方都有时间拆开。
+            {site.tutor}，{site.school}。高考结束后开始授课，两年有余，带过十余名学生。
+            {site.name}做小班与一对一，线上或面授都可以。
           </p>
           <p className="mt-6 font-serif text-lg leading-relaxed text-paper/80">
             不贩卖焦虑，不堆练习册。先搞懂，再变快。
@@ -286,9 +286,23 @@ function Ask() {
             </div>
             <div>
               <dt className="font-mono text-micro tracking-mark text-dusk uppercase">
+                Phone
+              </dt>
+              <dd className="mt-1 text-sm">
+                <a href={`tel:${site.phone}`} className="hover:text-ink">
+                  {site.phoneDisplay}
+                </a>
+              </dd>
+            </div>
+            <div>
+              <dt className="font-mono text-micro tracking-mark text-dusk uppercase">
                 Email
               </dt>
-              <dd className="mt-1 text-sm">{site.email}</dd>
+              <dd className="mt-1 text-sm">
+                <a href={`mailto:${site.email}`} className="hover:text-ink">
+                  {site.email}
+                </a>
+              </dd>
             </div>
           </dl>
         </div>
@@ -357,7 +371,16 @@ function Footer() {
               Contact
             </p>
             <p className="mt-3 text-paper/80">{site.wechat}</p>
-            <p className="mt-1 text-paper/80">{site.email}</p>
+            <p className="mt-1 text-paper/80">
+              <a href={`tel:${site.phone}`} className="hover:text-paper">
+                {site.phoneDisplay}
+              </a>
+            </p>
+            <p className="mt-1 break-all text-paper/80">
+              <a href={`mailto:${site.email}`} className="hover:text-paper">
+                {site.email}
+              </a>
+            </p>
           </div>
           <div>
             <p className="font-mono text-micro tracking-mark text-dusk uppercase">
@@ -391,7 +414,7 @@ function Footer() {
           <p>
             © {new Date().getFullYear()} {site.name} {site.nameEn}
           </p>
-          <p>文案、联系方式均为占位，可随时替换。</p>
+          <p>{site.school}</p>
         </div>
       </Wrap>
     </footer>

@@ -1,12 +1,16 @@
 export const site = {
   name: "澄堂",
   nameEn: "Cheng Tang",
-  tutor: "林晚",
-  tagline: "一对一家教工作室",
-  wechat: "chengtang_studio",
-  email: "hello@chengtang.studio",
-  location: "上海 · 线上同步",
-  seats: "本学期余 2 席",
+  tutor: "梅杰",
+  tagline: "一对一与小班家教",
+  wechat: "asuka_832",
+  phone: "15329647698",
+  phoneDisplay: "153 2964 7698",
+  email: "3516878176mjmjmj@gmail.com",
+  location: "武汉 / 贵州福泉",
+  seats: "目前仍有名额",
+  school: "华中科技大学 24 级 · 生物信息学基地班",
+  lede: "一对一与小班。高中数学、物理与化学。把每一个卡住的地方拆开，再拼回去。",
 };
 
 export const nav = [
@@ -21,7 +25,7 @@ export const subjects = [
     index: "01",
     title: "高中数学",
     body: "函数、几何与概率。从定义出发，而不是从题型出发。先建立对象，再谈技巧。",
-    meta: "高一 — 高三 / 竞赛衔接",
+    meta: "高一 — 高三",
   },
   {
     index: "02",
@@ -31,37 +35,41 @@ export const subjects = [
   },
   {
     index: "03",
-    title: "写作与表达",
-    body: "议论文、申论与学科书面表达。把观点立住，把句子写干净，把结构看得见。",
-    meta: "初中 — 高中",
+    title: "高中化学",
+    body: "物质变化与守恒。把方程式、平衡和实验现象讲成同一件事，而不是三套互不相干的记忆。",
+    meta: "高一 — 高三",
   },
 ] as const;
 
 export const facts = [
-  { label: "课时", value: "90 分钟" },
-  { label: "试听", value: "45 分钟 · 一次" },
-  { label: "形式", value: "线上 / 上海面授" },
-  { label: "容量", value: "同时不超过 8 人" },
+  { label: "课时", value: "50 分钟" },
+  { label: "试听", value: "不成免费 · 留下半价" },
+  { label: "形式", value: "线上 / 武汉·福泉面授" },
+  { label: "班型", value: "一对一 / 小班" },
 ] as const;
 
 export const voices = [
   {
-    quote: "以前觉得自己笨，后来发现只是没人把定义讲完。函数那一章，她画了三张图，我突然就通了。",
+    quote:
+      "以前觉得自己笨，后来发现只是没人把定义讲完。函数那一章，她画了三张图，我突然就通了。",
     name: "周同学",
     detail: "高二 · 数学",
   },
   {
-    quote: "物理不再是背公式。受力图画清楚之后，题反而变短了。模拟考从刚及格到八十多。",
+    quote:
+      "物理不再是背公式。受力图画清楚之后，题反而变短了。模拟考从刚及格到八十多。",
     name: "陈同学",
     detail: "高三 · 物理",
   },
   {
-    quote: "作文课几乎不谈模板。先问我到底想说什么，再说这句话能不能站住。现在写东西会先停一下。",
+    quote:
+      "作文课几乎不谈模板。先问我到底想说什么，再说这句话能不能站住。现在写东西会先停一下。",
     name: "苏同学",
     detail: "高一 · 写作",
   },
   {
-    quote: "孩子以前一遇到新题就慌。现在会先复述条件。我们当家长的，也终于听得懂他在学什么。",
+    quote:
+      "孩子以前一遇到新题就慌。现在会先复述条件。我们当家长的，也终于听得懂他在学什么。",
     name: "K 家长",
     detail: "高二 · 数学",
   },
@@ -85,12 +93,12 @@ export const notes = [
     filename: "澄堂-牛顿定律图示笔记.md",
   },
   {
-    title: "议论文结构卡",
+    title: "氧化还原入门卡",
     kind: "卡片",
     pages: "6 页",
-    updated: "2026.06",
-    href: "/resources/yilun-jiegou.md",
-    filename: "澄堂-议论文结构卡.md",
+    updated: "2026.09",
+    href: "/resources/yanghua-hanyuan.md",
+    filename: "澄堂-氧化还原入门卡.md",
   },
   {
     title: "导数入门课提纲",
@@ -105,15 +113,15 @@ export const notes = [
 export const faqs = [
   {
     q: "如何预约试听？",
-    a: "点击「预约试听」，留下姓名、联系方式与科目。通常在 24 小时内回复，确认一次约 45 分钟的试听。试听不是推销，是彼此看看是否合适。",
+    a: "点击「预约试听」，留下姓名、联系方式与科目。试听按课时进行。若觉得不合适，不收费；若继续上课，试听按半价计。",
   },
   {
     q: "上课是线上还是面授？",
-    a: "两种都可以。面授在上海，线上用共享白板。课件与笔记会在课后放进资料区，方便复习。",
+    a: "两种都可以，也有一对一和小班。面授可在武汉或贵州福泉安排，线上用共享白板。课件与笔记会在课后放进资料区。",
   },
   {
     q: "目前还有名额吗？",
-    a: "澄堂同时只收有限学生，保证备课密度。本学期还余少量名额，具体以回复确认为准。",
+    a: "有。一对一与小班都还留有名额，具体时间以回复确认为准。",
   },
   {
     q: "资料可以直接下载吗？",
@@ -121,5 +129,16 @@ export const faqs = [
   },
 ] as const;
 
-export const subjectOptions = ["高中数学", "高中物理", "写作与表达", "尚不确定"] as const;
-export const slotOptions = ["工作日傍晚", "周六上午", "周六下午", "周日", "可协商"] as const;
+export const subjectOptions = [
+  "高中数学",
+  "高中物理",
+  "高中化学",
+  "尚不确定",
+] as const;
+export const slotOptions = [
+  "工作日傍晚",
+  "周六上午",
+  "周六下午",
+  "周日",
+  "可协商",
+] as const;

@@ -123,7 +123,7 @@ export function BookForm() {
       <div className="rounded-lg border border-line bg-kraft/60 px-5 py-6" role="status">
         <p className="font-serif text-xl">已收到。会在一天内回复你。</p>
         <p className="mt-2 text-sm text-stone">
-          试听约 45 分钟，用来确认是否合适，不是推销。
+          试听 50 分钟。不合适不收费；若继续上课，试听按半价计。
         </p>
       </div>
     );
@@ -208,7 +208,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
             </p>
             <DialogTitle>预约一次试听</DialogTitle>
             <DialogDescription>
-              留下联系方式即可。试听约 45 分钟，用来彼此确认，不收费。
+              留下联系方式即可。试听按 50 分钟课时进行：不合适不收费，继续则按半价。
             </DialogDescription>
           </DialogHeader>
           <BookForm key={formId} />

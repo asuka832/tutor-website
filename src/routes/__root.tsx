@@ -13,7 +13,7 @@ export const Route = createRootRoute({
       { title: APP_NAME },
       {
         name: "description",
-        content: "澄堂 · 一对一家教工作室。数学、物理与写作。把难，讲清楚。",
+        content: "澄堂 · 梅杰。华中科技大学。高中数学、物理与化学，一对一与小班。",
       },
       { name: "theme-color", content: "#faf9f5" },
     ],

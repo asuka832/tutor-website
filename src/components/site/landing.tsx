@@ -147,7 +147,7 @@ function About() {
         </p>
         <p className="mt-1 text-sm text-stone">{gaokao.result}</p>
         {gaokao.scores.length > 0 ? (
-          <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <dl className="mt-3 grid grid-cols-3 gap-3">
             {gaokao.scores.map((item) => (
               <div key={item.label}>
                 <dt className="text-xs text-dusk">{item.label}</dt>

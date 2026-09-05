@@ -21,7 +21,14 @@ export const gaokao = {
   year: "2024",
   province: "贵州",
   result: "考入华中科技大学生物信息学基地班",
-  scores: [] as { label: string; value: string }[],
+  scores: [
+    { label: "总分", value: "650" },
+    { label: "位次", value: "1328" },
+    { label: "数学", value: "121" },
+    { label: "英语", value: "135" },
+    { label: "物理", value: "86" },
+    { label: "化学", value: "96" },
+  ],
 };
 
 export const contacts = [

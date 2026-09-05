@@ -3,7 +3,7 @@ import { AuthProvider } from "@/lib/auth/provider";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import appCss from "../styles.css?url";
 
-const APP_NAME = "澄堂";
+const APP_NAME = "梅杰";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -13,7 +13,7 @@ export const Route = createRootRoute({
       { title: APP_NAME },
       {
         name: "description",
-        content: "澄堂 · 梅杰。高中数学、物理、化学。一对一与小班。微信 asuka_832，电话 153 2964 7698。",
+        content: "梅杰，华中科技大学。高中数学、物理、化学。微信 asuka_832，电话 153 2964 7698。",
       },
       { name: "theme-color", content: "#faf9f5" },
     ],

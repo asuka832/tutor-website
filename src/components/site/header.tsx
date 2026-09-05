@@ -9,7 +9,7 @@ function Logo() {
   return (
     <a href="#top" className="flex items-center gap-2.5 text-ink">
       <span className="size-2.5 bg-ink" aria-hidden />
-      <span className="text-sm font-medium tracking-tight">{site.name}</span>
+      <span className="text-sm font-medium tracking-tight">{site.tutor}</span>
     </a>
   );
 }
@@ -43,7 +43,7 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-paper">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-6 md:h-16 md:px-10">
+      <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-6 md:px-8">
         <Logo />
         <NavLinks className="hidden items-center gap-6 lg:flex" />
         <div className="flex items-center gap-2 sm:gap-3">

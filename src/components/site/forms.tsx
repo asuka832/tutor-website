@@ -1,6 +1,8 @@
 import {
   createContext,
   useContext,
+  useEffect,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -18,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { site, slotOptions, subjectOptions } from "@/lib/content";
+import { cn } from "@/lib/utils";
 
 type BookFields = {
   name: string;
@@ -83,21 +86,68 @@ function SelectField({
   onChange: (value: string) => void;
   options: readonly string[];
 }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function onPointer(event: MouseEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
   return (
-    <div className="relative">
-      <select
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
         id={id}
-        className="flex h-11 w-full appearance-none rounded-sm border border-line bg-paper px-3 pr-10 text-sm text-ink outline-none focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className="flex h-11 w-full items-center justify-between rounded-md border border-line bg-paper px-3 text-left text-sm outline-none focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15"
+        onClick={() => setOpen((v) => !v)}
       >
-        {options.map((item) => (
-          <option key={item} value={item}>
-            {item}
-          </option>
-        ))}
-      </select>
-      <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-stone" />
+        <span>{value}</span>
+        <ChevronDown
+          className={cn(
+            "size-4 text-dusk transition-transform duration-150",
+            open && "rotate-180",
+          )}
+        />
+      </button>
+      {open ? (
+        <ul
+          role="listbox"
+          className="absolute z-50 mt-1 w-full overflow-hidden rounded-xl border border-line bg-paper py-1 shadow-hard"
+        >
+          {options.map((item) => (
+            <li key={item}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={item === value}
+                className={cn(
+                  "flex min-h-10 w-full items-center px-3 text-left text-sm hover:bg-kraft",
+                  item === value && "bg-kraft font-medium",
+                )}
+                onClick={() => {
+                  onChange(item);
+                  setOpen(false);
+                }}
+              >
+                {item}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }
@@ -120,8 +170,8 @@ export function BookForm() {
 
   if (sent) {
     return (
-      <div className="rounded-lg border border-line bg-kraft/60 px-5 py-6" role="status">
-        <p className="font-serif text-xl">已收到。会在一天内回复你。</p>
+      <div className="rounded-xl border border-line bg-kraft px-4 py-5" role="status">
+        <p className="text-sm font-medium">已收到。会在一天内回复你。</p>
         <p className="mt-2 text-sm text-stone">
           试听 50 分钟。不合适不收费；若继续上课，试听按半价计。
         </p>
@@ -203,10 +253,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <p className="font-mono text-micro tracking-wide text-dusk">
-              试听
-            </p>
-            <DialogTitle>预约一次试听</DialogTitle>
+            <DialogTitle>预约试听</DialogTitle>
             <DialogDescription>
               留联系方式即可。试听 50 分钟：不合适不收费，继续则按半价。
             </DialogDescription>
@@ -238,8 +285,8 @@ export function AskForm() {
 
   if (sent) {
     return (
-      <div className="rounded-lg border border-line bg-paper px-5 py-6" role="status">
-        <p className="font-serif text-xl">问题已记下。</p>
+      <div className="rounded-xl border border-line bg-kraft px-4 py-5" role="status">
+        <p className="text-sm font-medium">问题已记下。</p>
         <p className="mt-2 text-sm text-stone">
           会按收到的顺序回复。着急的话，也可以直接发微信 {site.wechat}。
         </p>

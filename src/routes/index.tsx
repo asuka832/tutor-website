@@ -8,11 +8,7 @@ export const Route = createFileRoute("/")({ component: Home });
 function Home() {
   return (
     <BookProvider>
-      <div
-        id="top"
-        vaul-drawer-wrapper=""
-        className="min-h-dvh bg-kraft pb-20 sm:pb-0"
-      >
+      <div id="top" className="min-h-dvh bg-paper pb-20 sm:pb-0">
         <Header />
         <main>
           <Landing />

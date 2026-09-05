@@ -143,7 +143,7 @@ function About() {
       <div className="border-t border-line px-4 py-4">
         <p className="text-xs text-dusk">高考</p>
         <p className="mt-2 text-sm">
-          {gaokao.year} · {gaokao.province}
+          {gaokao.year} · {gaokao.province} · {gaokao.school}
         </p>
         <p className="mt-1 text-sm text-stone">{gaokao.result}</p>
         {gaokao.scores.length > 0 ? (

@@ -20,6 +20,7 @@ export const site = {
 export const gaokao = {
   year: "2024",
   province: "贵州",
+  school: "都匀一中物化生特重班",
   result: "考入华中科技大学生物信息学基地班",
   scores: [
     { label: "总分", value: "650" },

@@ -7,9 +7,8 @@ import { nav, site } from "@/lib/content";
 
 function Logo() {
   return (
-    <a href="#top" className="flex items-center gap-2.5 text-ink">
-      <span className="size-2.5 bg-ink" aria-hidden />
-      <span className="text-sm font-medium tracking-tight">{site.tutor}</span>
+    <a href="#top" className="font-serif text-2xl font-bold tracking-tight text-ink">
+      {site.tutor}
     </a>
   );
 }
@@ -28,7 +27,7 @@ function NavLinks({
           key={item.href}
           href={item.href}
           onClick={onClick}
-          className="text-sm text-stone transition-colors duration-150 hover:text-ink"
+          className="inline-flex min-h-11 items-center text-sm text-stone transition-colors duration-150 hover:text-ink"
         >
           {item.label}
         </a>
@@ -42,22 +41,12 @@ export function Header() {
   const { openBook } = useBook();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-paper">
-      <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-6 md:px-8">
+    <header className="sticky top-0 z-40 border-b-2 border-line bg-paper/95">
+      <div className="mx-auto flex min-h-16 max-w-page items-center justify-between gap-6 px-page">
         <Logo />
-        <NavLinks className="hidden items-center gap-6 lg:flex" />
-        <div className="flex items-center gap-2 sm:gap-3">
-          <a
-            href="#contact"
-            className="hidden font-mono text-xs text-stone transition-colors duration-150 hover:text-ink md:inline"
-          >
-            微信 {site.wechat}
-          </a>
-          <Button
-            size="sm"
-            className="hidden sm:inline-flex"
-            onClick={openBook}
-          >
+        <div className="flex items-center gap-6">
+          <NavLinks className="hidden items-center gap-7 md:flex" />
+          <Button size="sm" className="hidden sm:inline-flex" onClick={openBook}>
             预约试听
           </Button>
           <Button asChild variant="ghost" size="sm" className="px-2 sm:hidden">
@@ -70,7 +59,7 @@ export function Header() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="px-2 lg:hidden"
+                className="px-2 md:hidden"
                 aria-label="打开菜单"
               >
                 <Menu className="size-4" />
@@ -80,7 +69,7 @@ export function Header() {
               <div className="mt-8 flex flex-col gap-8">
                 <Logo />
                 <NavLinks
-                  className="flex flex-col gap-5 text-base"
+                  className="flex flex-col gap-1 text-base"
                   onClick={() => setOpen(false)}
                 />
                 <div className="grid gap-2 text-sm">

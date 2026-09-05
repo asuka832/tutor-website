@@ -4,23 +4,19 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm text-sm font-medium transition-[color,background-color,opacity,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 disabled:pointer-events-none disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 active:scale-[0.98]",
+  "nudge inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm text-sm font-semibold transition-[transform,box-shadow,color,background-color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-dark/50 disabled:pointer-events-none disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover:-translate-x-px hover:-translate-y-px hover:shadow-nudge",
   {
     variants: {
       variant: {
-        solid:
-          "bg-ink text-paper hover:bg-ink/90",
-        ghost:
-          "bg-transparent text-ink shadow-[0_0_0_1px_var(--color-line)] hover:bg-kraft",
-        inverse:
-          "bg-paper text-ink hover:bg-kraft",
-        ghostInverse:
-          "bg-transparent text-paper shadow-[0_0_0_1px_var(--color-line-ink)] hover:bg-paper/10",
-        link: "rounded-none text-ink underline decoration-line underline-offset-4 hover:decoration-ink",
+        solid: "border border-transparent bg-clay-dark text-paper",
+        ghost: "border border-line bg-paper text-ink",
+        inverse: "border border-paper bg-paper text-ink",
+        ghostInverse: "border border-paper/40 bg-transparent text-paper hover:bg-paper/10",
+        link: "rounded-none border-0 bg-transparent text-ink underline decoration-line-soft underline-offset-4 hover:translate-x-0 hover:translate-y-0 hover:shadow-none hover:decoration-ink",
       },
       size: {
-        default: "h-11 min-h-11 px-5",
-        lg: "h-12 min-h-12 px-6",
+        default: "h-11 min-h-11 px-6",
+        lg: "h-11 min-h-11 px-6",
         sm: "h-9 min-h-9 px-3.5 text-xs",
       },
     },

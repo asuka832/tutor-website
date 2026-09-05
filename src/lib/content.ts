@@ -3,6 +3,9 @@ export const site = {
   nameEn: "Cheng Tang",
   tutor: "梅杰",
   tagline: "高中数理化家教",
+  eyebrow: "高中数理化 · 一对一与小班",
+  portrait: "梅",
+  caption: "梅杰 · 华中科技大学 · 澄堂",
   wechat: "asuka_832",
   phone: "15329647698",
   phoneDisplay: "153 2964 7698",
@@ -10,7 +13,7 @@ export const site = {
   location: "武汉 / 贵州福泉",
   seats: "目前仍有名额",
   school: "华中科技大学 24 级 · 生物信息学基地班",
-  lede: "华中科技大学。教高中数学、物理、化学。",
+  lede: "华中科技大学。教高中数学、物理、化学。一对一或小班，线上或武汉、福泉面授。",
   bio: "高考后开始上课，两年多，带过十几个学生。一对一或小班。武汉、贵州福泉可以面授，也可以线上。一节 50 分钟。试听不合适不收费，继续则半价。",
 };
 
@@ -29,10 +32,9 @@ export const contacts = [
 ] as const;
 
 export const nav = [
-  { href: "#contact", label: "联系" },
   { href: "#practice", label: "授课" },
-  { href: "#voices", label: "评价" },
   { href: "#notes", label: "资料" },
+  { href: "#voices", label: "评价" },
   { href: "#ask", label: "提问" },
 ] as const;
 

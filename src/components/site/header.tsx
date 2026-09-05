@@ -7,7 +7,10 @@ import { nav, site } from "@/lib/content";
 
 function Logo() {
   return (
-    <a href="#top" className="text-sm font-semibold tracking-tight text-ink">
+    <a
+      href="#top"
+      className="text-[17px] font-semibold tracking-[-0.02em] text-ink"
+    >
       {site.tutorEn}
     </a>
   );
@@ -27,7 +30,7 @@ function NavLinks({
           key={item.href}
           href={item.href}
           onClick={onClick}
-          className="inline-flex min-h-10 items-center text-sm text-stone hover:text-ink"
+          className="inline-flex min-h-10 items-center text-[13px] text-stone transition-colors hover:text-ink"
         >
           {item.label}
         </a>
@@ -41,11 +44,11 @@ export function Header() {
   const { openBook } = useBook();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-paper/80 backdrop-blur-md">
+    <header className="glass sticky top-0 z-40 bg-kraft/70 backdrop-blur-[20px] backdrop-saturate-150">
       <div className="mx-auto flex h-12 max-w-page items-center justify-between gap-4 px-page">
         <Logo />
-        <NavLinks className="hidden items-center gap-5 sm:flex" />
-        <div className="flex items-center gap-2">
+        <NavLinks className="hidden items-center gap-6 sm:flex" />
+        <div className="flex items-center gap-1.5">
           <Button size="sm" className="hidden sm:inline-flex" onClick={openBook}>
             预约试听
           </Button>
@@ -66,10 +69,10 @@ export function Header() {
               </Button>
             </SheetTrigger>
             <SheetContent>
-              <div className="mt-8 flex flex-col gap-8">
+              <div className="mt-10 flex flex-col gap-8">
                 <Logo />
                 <NavLinks
-                  className="flex flex-col gap-1 text-base"
+                  className="flex flex-col gap-1 text-[21px] font-semibold tracking-[-0.02em]"
                   onClick={() => setOpen(false)}
                 />
                 <Button

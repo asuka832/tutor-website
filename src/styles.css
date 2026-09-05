@@ -2,70 +2,95 @@
 @import "tw-animate-css";
 
 @theme {
-  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "IBM Plex Serif", Georgia, serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei",
+    ui-sans-serif, system-ui, sans-serif;
+  --font-serif: ui-serif, "Songti SC", "Noto Serif SC", Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 
   --color-paper: #ffffff;
-  --color-kraft: #f4f4f5;
+  --color-kraft: #f5f5f7;
   --color-card: #ffffff;
-  --color-ink: #18181b;
-  --color-stone: #52525b;
-  --color-dusk: #71717a;
-  --color-line: #e4e4e7;
-  --color-line-soft: #f4f4f5;
-  --color-line-ink: #27272a;
-  --color-clay: #18181b;
-  --color-clay-dark: #18181b;
-  --color-stop: #ff5f57;
-  --color-wait: #febc2e;
-  --color-go: #28c840;
-  --color-dot: #d4d4d8;
+  --color-ink: #1d1d1f;
+  --color-stone: #6e6e73;
+  --color-dusk: #86868b;
+  --color-line: #d2d2d7;
+  --color-line-soft: #e8e8ed;
+  --color-line-ink: #1d1d1f;
+  --color-clay: #0071e3;
+  --color-clay-dark: #0077ed;
+  --color-stop: #ff3b30;
+  --color-wait: #ff9f0a;
+  --color-go: #34c759;
+  --color-dot: #d2d2d7;
+  --color-tint: #0071e3;
 
-  --radius-xs: 6px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
 
-  --text-display: 2rem;
-  --text-lede: 1rem;
-  --text-section: 0.875rem;
-  --leading-display: 1.2;
-  --tracking-mark: 0.02em;
+  --text-display: 3.5rem;
+  --text-lede: 1.3125rem;
+  --text-section: 0.8125rem;
+  --leading-display: 1.05;
+  --tracking-mark: -0.03em;
 
-  --max-width-page: 42rem;
+  --max-width-page: 40rem;
   --spacing-page: 1.25rem;
 
-  --shadow-hard: 0 1px 2px rgb(24 24 27 / 0.06);
-  --shadow-nudge: 0 1px 2px rgb(24 24 27 / 0.06);
-  --shadow-border: 0 0 0 1px rgb(228 228 231);
+  --shadow-hard: 0 8px 30px rgb(0 0 0 / 0.08);
+  --shadow-nudge: 0 2px 8px rgb(0 0 0 / 0.04);
+  --shadow-border: 0 0 0 0.5px rgb(0 0 0 / 0.08);
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
     }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .glass {
+      background-color: #f5f5f7 !important;
+      backdrop-filter: none !important;
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    :root {
+      --color-line: #1d1d1f;
+      --color-paper: #ffffff;
+      --color-kraft: #ffffff;
+    }
   }
 
   body {
     color: var(--color-ink);
     font-family: var(--font-sans);
-    line-height: 1.6;
+    line-height: 1.47;
     background-color: var(--color-kraft);
-    background-image: radial-gradient(var(--color-dot) 1px, transparent 1px);
-    background-size: 18px 18px;
   }
 
   ::selection {
-    background: var(--color-ink);
-    color: var(--color-paper);
+    background: #0071e3;
+    color: #fff;
   }
 
   button:not(:disabled),

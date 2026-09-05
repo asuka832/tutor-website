@@ -8,14 +8,8 @@ import {
   type ReactNode,
 } from "react";
 import { ChevronDown } from "lucide-react";
+import { Drawer } from "vaul";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -68,7 +62,7 @@ function Field({
   children: ReactNode;
 }) {
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       {children}
     </div>
@@ -111,13 +105,13 @@ function SelectField({
         id={id}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="flex h-11 w-full items-center justify-between rounded-md border border-line bg-paper px-3 text-left text-sm outline-none focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/15"
+        className="flex h-12 w-full items-center justify-between rounded-xl bg-kraft px-3.5 text-left text-[15px] outline-none transition-transform duration-100 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-tint/40"
         onClick={() => setOpen((v) => !v)}
       >
         <span>{value}</span>
         <ChevronDown
           className={cn(
-            "size-4 text-dusk transition-transform duration-150",
+            "size-4 text-dusk transition-transform duration-200",
             open && "rotate-180",
           )}
         />
@@ -125,7 +119,7 @@ function SelectField({
       {open ? (
         <ul
           role="listbox"
-          className="absolute z-50 mt-1 w-full overflow-hidden rounded-xl border border-line bg-paper py-1 shadow-hard"
+          className="absolute z-50 mt-1.5 w-full overflow-hidden rounded-2xl bg-paper py-1 shadow-hard"
         >
           {options.map((item) => (
             <li key={item}>
@@ -134,8 +128,8 @@ function SelectField({
                 role="option"
                 aria-selected={item === value}
                 className={cn(
-                  "flex min-h-10 w-full items-center px-3 text-left text-sm hover:bg-kraft",
-                  item === value && "bg-kraft font-medium",
+                  "flex min-h-11 w-full items-center px-3.5 text-left text-[15px] active:bg-kraft",
+                  item === value && "bg-kraft font-medium text-tint",
                 )}
                 onClick={() => {
                   onChange(item);
@@ -170,9 +164,11 @@ export function BookForm() {
 
   if (sent) {
     return (
-      <div className="rounded-xl border border-line bg-kraft px-4 py-5" role="status">
-        <p className="text-sm font-medium">已收到。会在一天内回复你。</p>
-        <p className="mt-2 text-sm text-stone">
+      <div className="rounded-2xl bg-kraft px-4 py-5" role="status">
+        <p className="text-[17px] font-semibold tracking-[-0.02em]">
+          已收到。会在一天内回复你。
+        </p>
+        <p className="mt-1.5 text-[15px] text-stone">
           试听 50 分钟。不合适不收费；若继续上课，试听按半价计。
         </p>
       </div>
@@ -225,11 +221,11 @@ export function BookForm() {
         />
       </Field>
       {error ? (
-        <p className="text-sm text-clay" role="alert">
+        <p className="text-[13px] text-stop" role="alert">
           {error}
         </p>
       ) : null}
-      <Button type="submit" className="w-full sm:w-auto">
+      <Button type="submit" className="w-full">
         提交预约
       </Button>
     </form>
@@ -250,17 +246,28 @@ export function BookProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>预约试听</DialogTitle>
-            <DialogDescription>
-              留联系方式即可。试听 50 分钟：不合适不收费，继续则按半价。
-            </DialogDescription>
-          </DialogHeader>
-          <BookForm key={formId} />
-        </DialogContent>
-      </Dialog>
+      <Drawer.Root
+        open={open}
+        onOpenChange={setOpen}
+        shouldScaleBackground
+        repositionInputs={false}
+      >
+        <Drawer.Portal>
+          <Drawer.Overlay className="fixed inset-0 z-50 bg-ink/20" />
+          <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-[28px] bg-paper outline-none">
+            <Drawer.Handle className="mx-auto mt-3 mb-1 h-1.5 w-10 rounded-full bg-line" />
+            <div className="overflow-y-auto px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+              <Drawer.Title className="text-[21px] font-semibold tracking-[-0.02em]">
+                预约试听
+              </Drawer.Title>
+              <Drawer.Description className="mt-1 mb-5 text-[15px] text-stone">
+                留联系方式即可。试听 50 分钟：不合适不收费，继续则按半价。
+              </Drawer.Description>
+              <BookForm key={formId} />
+            </div>
+          </Drawer.Content>
+        </Drawer.Portal>
+      </Drawer.Root>
     </BookCtx.Provider>
   );
 }
@@ -285,9 +292,11 @@ export function AskForm() {
 
   if (sent) {
     return (
-      <div className="rounded-xl border border-line bg-kraft px-4 py-5" role="status">
-        <p className="text-sm font-medium">问题已记下。</p>
-        <p className="mt-2 text-sm text-stone">
+      <div className="rounded-2xl bg-kraft px-4 py-5" role="status">
+        <p className="text-[17px] font-semibold tracking-[-0.02em]">
+          问题已记下。
+        </p>
+        <p className="mt-1.5 text-[15px] text-stone">
           会按收到的顺序回复。着急的话，也可以直接发微信 {site.wechat}。
         </p>
       </div>
@@ -323,7 +332,7 @@ export function AskForm() {
         />
       </Field>
       {error ? (
-        <p className="text-sm text-clay" role="alert">
+        <p className="text-[13px] text-stop" role="alert">
           {error}
         </p>
       ) : null}

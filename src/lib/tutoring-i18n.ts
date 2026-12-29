@@ -339,8 +339,7 @@ export const UI_COPY = {
       and: "与",
       chemistry: "化学",
       line2Suffix: "",
-      subLine1: "华中科技大学 985 生信基地班 · Major 个人辅导工作室。",
-      subLine2: "聚焦高一至高三数学、物理、化学，支持线上及武汉、贵州福泉面授。",
+      subtitle: "高一至高三一对一与小班辅导，支持线上及武汉、贵州福泉面授。",
       ctaPrimary: "预约试听",
       ctaSecondary: "试读公开讲义",
       credentials: [
@@ -585,10 +584,8 @@ export const UI_COPY = {
       and: "&",
       chemistry: "chemistry",
       line2Suffix: "",
-      subLine1:
-        "Major (HUST 985) · Personal 1-on-1 & small-group tutoring studio.",
-      subLine2:
-        "Grades 10–12 math, physics, and chemistry, online or in Wuhan & Fuquan.",
+      subtitle:
+        "1-on-1 and small-group lessons for Grades 10–12, online or in Wuhan & Fuquan.",
       ctaPrimary: "Book a trial",
       ctaSecondary: "Browse notes",
       credentials: [

@@ -82,10 +82,9 @@ function Hero() {
           )}
         </h1>
 
-        {/* Concise subheadline */}
-        <p className="hero-fade-delay-1 mx-auto mt-3.5 max-w-[640px] text-[14.5px] leading-[1.68] text-[#5F5F5A] sm:text-[16.5px]">
-          {th.subLine1}
-          <br className="hidden sm:inline" /> {th.subLine2}
+        {/* Concise single-sentence subheadline (audience + format + location only) */}
+        <p className="hero-fade-delay-1 mx-auto mt-3.5 max-w-[600px] text-balance text-[14.5px] leading-[1.68] text-[#5F5F5A] sm:text-[16.5px]">
+          {th.subtitle}
         </p>
 
         {/* Dual tactile pill CTAs */}

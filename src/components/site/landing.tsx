@@ -157,7 +157,7 @@ function ProfileSection() {
 
         <Reveal delayMs={60}>
           <div className="mt-12 grid gap-10 lg:grid-cols-12 lg:gap-14">
-            {/* Left: Mentor Bio & Hairline Lesson Specs */}
+            {/* Left: Chronological Academic Timeline & Hairline Lesson Specs */}
             <div className="flex flex-col justify-between lg:col-span-6">
               <div>
                 <p className="text-base font-bold text-[#141413]">
@@ -166,9 +166,29 @@ function ProfileSection() {
                     {tp.schoolFull}
                   </span>
                 </p>
-                <p className="mt-4 max-w-[54ch] text-[15px] leading-[1.85] text-[#4E4E4A]">
-                  {tp.bio1}
-                </p>
+
+                <ol className="relative mt-6 space-y-5 border-l border-black/[0.1] pl-5">
+                  {tp.timeline.map((item) => (
+                    <li key={item.period} className="relative">
+                      <span
+                        className={cn(
+                          "absolute top-1.5 -left-[24.5px] size-2 rounded-full ring-4 ring-white",
+                          item.current ? "bg-[#1F9D45]" : "bg-[#141413]/35",
+                        )}
+                        aria-hidden
+                      />
+                      <p className="font-mono text-[11.5px] font-medium tracking-tight text-[#7A7A73] tabular-nums">
+                        {item.period}
+                      </p>
+                      <p className="mt-0.5 text-[14.5px] font-bold text-[#141413]">
+                        {item.title}
+                      </p>
+                      <p className="mt-1 text-[13.5px] leading-[1.65] text-[#5F5F5A]">
+                        {item.detail}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
               </div>
 
               <dl className="mt-8 grid grid-cols-1 gap-x-8 gap-y-4 border-t border-black/[0.08] pt-6 sm:grid-cols-2">
@@ -723,9 +743,9 @@ function NotesAndBookingSection() {
   );
 }
 
-/* Mobile fixed bottom action bar — inherits active selectedSubject */
+/* Mobile fixed bottom action bar */
 function MobileContactBar() {
-  const { lang, selectedSubject, openBookingModal } = useTutoringApi();
+  const { lang, openBookingModal } = useTutoringApi();
   const tc = UI_COPY[lang].contact;
 
   return (
@@ -740,15 +760,11 @@ function MobileContactBar() {
         </a>
         <button
           type="button"
-          onClick={() =>
-            openBookingModal({ tab: "book", subject: selectedSubject })
-          }
-          className="br-btn-green flex h-11 items-center justify-center gap-1.5 truncate rounded-full px-3 text-xs font-bold"
+          onClick={() => openBookingModal({ tab: "book" })}
+          className="br-btn-green flex h-11 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold"
         >
           <CalendarCheck2 className="size-3.5 shrink-0" />
-          <span className="truncate">
-            {tc.mobileBookSubjectFmt(SUBJECT_LABELS[lang][selectedSubject])}
-          </span>
+          <span>{tc.mobileBook}</span>
         </button>
       </div>
     </div>

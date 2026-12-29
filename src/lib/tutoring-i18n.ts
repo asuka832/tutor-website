@@ -359,10 +359,29 @@ export const UI_COPY = {
     },
     profile: {
       title: "背景与成绩",
-      subtitle: "个人学业背景、2024 贵州高考成绩与课程安排。",
+      subtitle: "学业履历、2024 贵州高考成绩与课程安排。",
       nameDisplay: "Major",
       schoolFull: "华中科技大学 24 级 · 生物信息学基地班",
-      bio1: "贵州都匀一中物化生特重班毕业，高考后持续辅导高中数理化两年多。授课注重厘清概念边界与图像推导，结合错题定位具体薄弱环节。",
+      timeline: [
+        {
+          period: "2021 — 2024",
+          title: "贵州都匀一中 · 物化生特重班",
+          detail: "系统夯实高中数学、物理、化学知识框架。",
+          current: false,
+        },
+        {
+          period: "2024.06",
+          title: "贵州高考 650 分 · 全省第 1328 名",
+          detail: "化学 96、英语 135、物理 86、数学 121，录取华中科技大学。",
+          current: false,
+        },
+        {
+          period: "2024.09 — 至今",
+          title: "华中科技大学 985 · 生物信息学基地班",
+          detail: "持续辅导高中数理化两年多，累计十余名学生，重概念边界与图像推导。",
+          current: true,
+        },
+      ],
       specs: [
         { label: "单节课时", value: "50 分钟" },
         { label: "试听规则", value: "不合适不收费，续课按半价计" },
@@ -486,7 +505,6 @@ export const UI_COPY = {
       backTop: "回到顶部",
       mobileCall: "拨打电话",
       mobileBook: "预约试听",
-      mobileBookSubjectFmt: (subject: string) => `预约${subject}`,
     },
     booking: {
       tabBook: "预约试听课",
@@ -590,10 +608,29 @@ export const UI_COPY = {
     profile: {
       title: "Background & Record",
       subtitle:
-        "Academic background, 2024 Gaokao record, and lesson details.",
+        "Academic timeline, 2024 Gaokao record, and lesson details.",
       nameDisplay: "Major",
       schoolFull: "Huazhong Univ. of Science & Tech (Class of '28) · Bioinformatics Base",
-      bio1: "Graduated from Duyun No.1 High School STEM Honors and have tutored high school math, physics, and chemistry for 2+ years. Lessons focus on clear concept boundaries, visual derivations, and targeted error review.",
+      timeline: [
+        {
+          period: "2021 — 2024",
+          title: "Duyun No.1 High School · STEM Honors",
+          detail: "Built a structured foundation in high school math, physics, and chemistry.",
+          current: false,
+        },
+        {
+          period: "2024.06",
+          title: "Guizhou Gaokao 650 / 750 · Rank #1,328",
+          detail: "Chemistry 96, English 135, Physics 86, Math 121; admitted to HUST.",
+          current: false,
+        },
+        {
+          period: "2024.09 — Present",
+          title: "HUST (985) · Bioinformatics Honors",
+          detail: "2+ years tutoring 10+ high school students, focused on concepts and visual derivations.",
+          current: true,
+        },
+      ],
       specs: [
         { label: "Session Length", value: "50 minutes / lesson" },
         { label: "Trial Policy", value: "Free if not a fit; 50% off if continuing" },
@@ -721,8 +758,7 @@ export const UI_COPY = {
       postsLink: "Articles",
       backTop: "Back to Top",
       mobileCall: "Call",
-      mobileBook: "Book Trial",
-      mobileBookSubjectFmt: (subject: string) => `Book ${subject}`,
+      mobileBook: "Book trial",
     },
     booking: {
       tabBook: "Book Trial",

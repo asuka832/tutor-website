@@ -8,10 +8,10 @@ const JSON_HEADERS = {
 export const Route = createFileRoute("/api/tutoring/overview")({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }) => {
         try {
           const { getTutoringOverview } = await import("@/lib/tutoring-store.server");
-          const overview = await getTutoringOverview();
+          const overview = await getTutoringOverview(request);
           return new Response(JSON.stringify(overview), {
             status: 200,
             headers: JSON_HEADERS,

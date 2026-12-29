@@ -140,5 +140,5 @@ export type TutoringOverview = {
   totalBookings: number;
   notes: Record<NoteIndex, NoteMetric>;
   labs: Record<LabCardId, LabMetric>;
-  dbSource: "neon" | "pglite";
+  dbSource: "neon" | "pglite" | "d1";
 };

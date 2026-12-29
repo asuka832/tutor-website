@@ -39,6 +39,7 @@ export const Route = createFileRoute("/api/tutoring/notes/$noteIndex")({
           const metric = await trackNoteMetric(
             idxParsed.data,
             bodyParsed.data.action,
+            request,
           );
           return jsonResponse({ metric }, 200);
         } catch (err) {

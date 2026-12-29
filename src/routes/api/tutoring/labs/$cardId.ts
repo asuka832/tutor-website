@@ -39,6 +39,7 @@ export const Route = createFileRoute("/api/tutoring/labs/$cardId")({
           const metric = await trackLabMetric(
             idParsed.data,
             bodyParsed.data.action,
+            request,
           );
           return jsonResponse({ metric }, 200);
         } catch (err) {

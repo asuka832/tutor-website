@@ -36,7 +36,7 @@ export const Route = createFileRoute("/api/tutoring/bookings")({
           const { getTutoringBookingByCode } = await import(
             "@/lib/tutoring-store.server"
           );
-          const booking = await getTutoringBookingByCode(parsed.data);
+          const booking = await getTutoringBookingByCode(parsed.data, request);
           if (!booking) {
             return jsonResponse(
               { error: "未找到该预约码对应的试听记录，请核对后重试" },
@@ -80,7 +80,7 @@ export const Route = createFileRoute("/api/tutoring/bookings")({
           const { createTutoringBooking } = await import(
             "@/lib/tutoring-store.server"
           );
-          const booking = await createTutoringBooking(parsed.data);
+          const booking = await createTutoringBooking(parsed.data, request);
           return jsonResponse({ booking }, 201);
         } catch (err) {
           console.error("[api/tutoring/bookings] POST failed:", err);

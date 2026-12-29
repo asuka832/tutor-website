@@ -1,9 +1,10 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import { AuthProvider } from "@/lib/auth/provider";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
+import { AsukaCursorControl } from "@/components/site/asuka-cursor-control";
 import appCss from "../styles.css?url";
 
-const APP_NAME = "梅杰";
+const APP_NAME = "梅杰 · Major — 个人博客";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -13,9 +14,10 @@ export const Route = createRootRoute({
       { title: APP_NAME },
       {
         name: "description",
-        content: "梅杰，华中科技大学（985、双一流）。高中数学、物理、化学。微信 asuka_832，电话 153 2964 7698。",
+        content:
+          "华中科技大学 24 级生物信息学基地班梅杰（Major）的个人博客，记录代码、讲题笔记与日常，并提供高中数学、物理、化学辅导独立入口。",
       },
-      { name: "theme-color", content: "#f4f4f5" },
+      { name: "theme-color", content: "#F6F2EC" },
     ],
     links: [
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
@@ -23,7 +25,7 @@ export const Route = createRootRoute({
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Serif:ital,wght@0,400;1,400;1,500&family=Outfit:wght@400;500;600;700&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Cardo:ital,wght@0,400;1,400&family=Jost:wght@300;400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,600;0,6..72,700;1,6..72,500;1,6..72,700&family=Noto+Sans+SC:wght@300;400;500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap",
       },
       { rel: "stylesheet", href: appCss },
       { rel: "manifest", href: "/__grok/manifest.webmanifest" },
@@ -39,6 +41,7 @@ export const Route = createRootRoute({
         <PreviewHostBridge />
         <AuthProvider>
           <Outlet />
+          <AsukaCursorControl />
         </AuthProvider>
         <Scripts />
       </body>

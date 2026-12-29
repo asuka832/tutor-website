@@ -1,179 +1,317 @@
-export const site = {
-  name: "澄堂",
-  nameEn: "Cheng Tang",
-  tutor: "梅杰",
-  tutorEn: "Major",
-  tagline: "高中数理化家教",
-  eyebrow: "高中数理化 · 一对一与小班",
-  portrait: "梅",
-  caption: "梅杰 · 华中科技大学 · 澄堂",
+export type NoteSection = {
+  heading: string;
+  paragraphs?: string[];
+  bullets?: string[];
+  table?: {
+    headers: string[];
+    rows: string[][];
+  };
+};
+
+export type NoteItem = {
+  index: string;
+  subject: "数学" | "物理" | "化学";
+  title: string;
+  kind: string;
+  pages: string;
+  updated: string;
+  href: string;
+  filename: string;
+  summary: string;
+  notice: string;
+  sections: NoteSection[];
+};
+
+export const profile = {
+  name: "梅杰",
+  nameEn: "MEI JIE",
+  alias: "Major",
+  role: "高中数学 · 物理 · 化学辅导",
+  eyebrow: "WUHAN · FUQUAN · ONLINE",
+  headlineTop: "梅杰",
+  headlineBottom: "高中数学、物理与化学",
+  lede: "华中科技大学（985 / 双一流）24 级生信基地班在读，带过十余名高中生，重概念与草图推导。",
+  schoolShort: "华中科技大学",
+  schoolTier: "985 · 双一流",
+  schoolFull: "华中科技大学 24 级 · 生物信息学基地班",
+  highSchool: "贵州省都匀一中 · 物化生特重班",
+  location: "武汉 / 贵州福泉（及线上）",
+  experienceShort: "带课两年多 · 十几个学生",
   wechat: "asuka_832",
   phone: "15329647698",
   phoneDisplay: "153 2964 7698",
   email: "3516878176mjmjmj@gmail.com",
-  location: "武汉 / 贵州福泉",
-  seats: "目前仍有名额",
-  school: "华中科技大学 24 级 · 生物信息学基地班 · 985、双一流",
-  lede: "华中科技大学（985、双一流）。教高中数学、物理、化学。一对一或小班，线上或武汉、福泉面授。",
-  bio: "高考后开始上课，两年多，带过十几个学生。一对一或小班。武汉、贵州福泉可以面授，也可以线上。一节 50 分钟。试听不合适不收费，继续则半价。",
-};
+  bioParagraphs: [
+    "贵州都匀一中物化生特重班毕业，高考后一直带高中数理化。讲课不赶进度，习惯先把概念和草图讲透再练题。",
+  ],
+} as const;
+
+export const navItems = [
+  { href: "#profile", label: "背景", en: "Profile" },
+  { href: "#subjects", label: "学科", en: "Subjects" },
+  { href: "#notes", label: "讲义", en: "Notes" },
+  { href: "#contact", label: "联系", en: "Contact" },
+] as const;
+
+export const heroSpecs = [
+  { label: "院校", value: "华中科技大学 · 985 / 双一流" },
+  { label: "高考", value: "2024 贵州 650 分 · 省排 1328" },
+  { label: "教龄", value: "两年多 · 带过十几个学生" },
+  { label: "形式", value: "一对一 / 小班 · 线上 / 武汉·福泉" },
+] as const;
 
 export const gaokao = {
   year: "2024",
   province: "贵州",
-  school: "都匀一中物化生特重班",
-  result: "考入华中科技大学生物信息学基地班",
-  scores: [
-    { label: "总分", value: "650" },
-    { label: "位次", value: "1328" },
-    { label: "数学", value: "121" },
-    { label: "英语", value: "135" },
-    { label: "物理", value: "86" },
-    { label: "化学", value: "96" },
+  school: "都匀一中 · 物化生特重班",
+  admission: "华中科技大学 · 生物信息学基地班",
+  headlineStats: [
+    { label: "高考总分", en: "TOTAL SCORE", value: "650", unit: "分" },
+    { label: "全省位次", en: "PROVINCE RANK", value: "1328", unit: "名" },
   ],
-};
+  subjects: [
+    { label: "化学", en: "CHEM", value: "96" },
+    { label: "物理", en: "PHYS", value: "86" },
+    { label: "数学", en: "MATH", value: "121" },
+    { label: "英语", en: "ENG", value: "135" },
+  ],
+} as const;
 
-export const contacts = [
-  { label: "微信", value: site.wechat },
-  {
-    label: "电话",
-    value: site.phoneDisplay,
-    href: `tel:${site.phone}`,
-  },
-  {
-    label: "邮箱",
-    value: site.email,
-    href: `mailto:${site.email}`,
-  },
-] as const;
-
-export const nav = [
-  { href: "#about", label: "关于" },
-  { href: "#practice", label: "授课" },
-  { href: "#notes", label: "资料" },
-  { href: "#voices", label: "评价" },
-  { href: "#ask", label: "提问" },
+export const lessonSpecs = [
+  { label: "单节课时", value: "50 分钟" },
+  { label: "试听说明", value: "不合适不收费；继续上课的话，试听按半价算" },
+  { label: "上课班型", value: "一对一 / 小班" },
+  { label: "授课范围", value: "线上，或武汉、贵州福泉面授" },
 ] as const;
 
 export const subjects = [
   {
     index: "01",
+    id: "math" as const,
+    en: "MATHEMATICS",
     title: "高中数学",
-    body: "函数、几何、概率。先把定义讲清，再练题。",
-    meta: "高一 — 高三",
+    grade: "高一 — 高三",
+    summary: "函数、导数、解析几何与概率，先把条件和定义对上。",
+    steps: [
+      "理清定义域与符号含义",
+      "用草图看变化趋势与几何关系",
+      "顺着错题找卡点，不盲目刷卷",
+    ],
   },
   {
     index: "02",
+    id: "physics" as const,
+    en: "PHYSICS",
     title: "高中物理",
-    body: "力学和电磁。先画受力图，再写公式。",
-    meta: "高一 — 高三",
+    grade: "高一 — 高三",
+    summary: "力学、天体、能量动量与电磁场，画清过程再列式。",
+    steps: [
+      "确定研究对象，画全受力图",
+      "拆段运动过程，标清正方向",
+      "公式从图里推，少背二级结论",
+    ],
   },
   {
     index: "03",
+    id: "chemistry" as const,
+    en: "CHEMISTRY",
     title: "高中化学",
-    body: "方程式、平衡、实验。同一套逻辑，分开记会乱。",
-    meta: "高一 — 高三",
+    grade: "高一 — 高三",
+    summary: "氧化还原、平衡、有机与实验，背后都绕不开守恒。",
+    steps: [
+      "先标化合价，看清电子得失",
+      "按守恒配平，不硬背零散口诀",
+      "平衡移动与实验现象对照着记",
+    ],
   },
 ] as const;
 
-export const facts = [
-  { label: "课时", value: "50 分钟" },
-  { label: "试听", value: "不成免费 · 留下半价" },
-  { label: "形式", value: "线上 / 武汉·福泉面授" },
-  { label: "班型", value: "一对一 / 小班" },
-] as const;
-
-export const voices = [
+export const notes: readonly NoteItem[] = [
   {
-    quote:
-      "以前觉得自己笨，后来发现只是没人把定义讲完。函数那一章，她画了三张图，我突然就通了。",
-    name: "周同学",
-    detail: "高二 · 数学",
-  },
-  {
-    quote:
-      "物理不再是背公式。受力图画清楚之后，题反而变短了。模拟考从刚及格到八十多。",
-    name: "陈同学",
-    detail: "高三 · 物理",
-  },
-  {
-    quote:
-      "作文课几乎不谈模板。先问我到底想说什么，再说这句话能不能站住。现在写东西会先停一下。",
-    name: "苏同学",
-    detail: "高一 · 写作",
-  },
-  {
-    quote:
-      "孩子以前一遇到新题就慌。现在会先复述条件。我们当家长的，也终于听得懂他在学什么。",
-    name: "K 家长",
-    detail: "高二 · 数学",
-  },
-] as const;
-
-export const notes = [
-  {
+    index: "01",
+    subject: "数学",
     title: "函数思想讲义",
-    kind: "讲义",
+    kind: "占位讲义",
     pages: "12 页",
     updated: "2026.08",
     href: "/resources/hanshu-sixiang.md",
-    filename: "澄堂-函数思想讲义.md",
+    filename: "函数思想讲义-占位.md",
+    summary: "从定义域、对应规则与值域三问切入，辨析解析式、图像与复合反函数。",
+    notice: "当前为占位示例讲义，正式版将替换为完整授课课件。",
+    sections: [
+      {
+        heading: "1. 函数是什么",
+        paragraphs: [
+          "函数不是「带 f 的式子」。它是一套对应规则：每一个允许的输入，恰好对应一个输出。画图之前，先能用一句话说清三件事：",
+        ],
+        bullets: [
+          "定义域：哪些东西可以进去？",
+          "对应规则：进去之后怎么变？",
+          "值域：出来的是哪些东西？",
+        ],
+      },
+      {
+        heading: "2. 常见的四种表达",
+        bullets: [
+          "解析式：f(x) = 2x + 1",
+          "图像：坐标平面上的一条曲线",
+          "表格：离散的几对输入输出",
+          "描述：温度随时间升高",
+        ],
+        paragraphs: ["同一套对应，可以换四种衣服。考试常把衣服换掉，让你认不出。"],
+      },
+      {
+        heading: "3. 复合与反函数",
+        paragraphs: [
+          "复合：先走一条路，再走另一条，注意先后顺序。",
+          "反函数：把对应倒过来。只有一一对应才能倒——先检查是不是一对一，再去求解析式。",
+        ],
+      },
+      {
+        heading: "4. 课堂常问",
+        bullets: [
+          "这个 x 可以取哪些值？",
+          "图像过不过原点，和解析式哪一项有关？",
+          "若把定义域截短，单调性会不会变？",
+        ],
+      },
+    ],
   },
   {
+    index: "02",
+    subject: "物理",
     title: "牛顿定律图示笔记",
-    kind: "笔记",
+    kind: "占位笔记",
     pages: "8 页",
     updated: "2026.07",
     href: "/resources/niudun-tushi.md",
-    filename: "澄堂-牛顿定律图示笔记.md",
+    filename: "牛顿定律图示笔记-占位.md",
+    summary: "规范受力图绘制顺序，厘清矢量投影、连接体隔离以及作用力与平衡力区别。",
+    notice: "当前为占位示例笔记，正式版将替换为完整图示讲义。",
+    sections: [
+      {
+        heading: "1. 画受力图的顺序",
+        bullets: [
+          "认清研究对象（只画它）",
+          "先画重力",
+          "再画接触力：支持、摩擦、绳、杆",
+          "最后画场力或已知的外力",
+          "检查：有没有「凭空出现」的力",
+        ],
+      },
+      {
+        heading: "2. 牛顿第二定律",
+        paragraphs: ["ΣF = ma 是矢量式，必须先规定正方向，再投影。常见失误："],
+        bullets: [
+          "把向心加速度当成一种力",
+          "摩擦方向凭感觉，不凭相对运动趋势",
+          "连接体不先隔离",
+        ],
+      },
+      {
+        heading: "3. 第三定律与平衡力",
+        paragraphs: [
+          "作用力与反作用力同时出现、大小相等、方向相反、性质相同，且作用在不同物体上；平衡力作用在同一物体上，切勿混淆。",
+        ],
+      },
+      {
+        heading: "4. 课堂练习建议",
+        paragraphs: ["选三道题，只画图、不计算。图对了，计算往往只剩下代数。"],
+      },
+    ],
   },
   {
+    index: "03",
+    subject: "化学",
     title: "氧化还原入门卡",
-    kind: "卡片",
+    kind: "占位卡片",
     pages: "6 页",
     updated: "2026.09",
     href: "/resources/yanghua-hanyuan.md",
-    filename: "澄堂-氧化还原入门卡.md",
+    filename: "氧化还原入门卡-占位.md",
+    summary: "抛开死背口诀，以电子得失和化合价升降守恒为核心理顺配平步骤。",
+    notice: "当前为占位示例提纲，正式课堂配板书、方程式与例题。",
+    sections: [
+      {
+        heading: "1. 先分清两件事",
+        paragraphs: ["氧化还原不是「看到氧就氧化」，它说的是电子的得失："],
+        bullets: [
+          "氧化：失电子，化合价升高",
+          "还原：得电子，化合价降低",
+        ],
+      },
+      {
+        heading: "2. 看化合价，不要先背口诀",
+        bullets: [
+          "谁升高了？那是还原剂，被氧化。",
+          "谁降低了？那是氧化剂，被还原。",
+          "升高的总数，是否等于降低的总数？守恒对不上，方程式就还没配平。",
+        ],
+      },
+      {
+        heading: "3. 常见氧化剂 / 还原剂",
+        table: {
+          headers: ["角色", "常见物质", "通常变化"],
+          rows: [
+            ["氧化剂", "O₂、Cl₂、酸性 KMnO₄、浓 H₂SO₄", "得电子，价态降低"],
+            ["还原剂", "C、H₂、CO、活泼金属", "失电子，价态升高"],
+          ],
+        },
+        paragraphs: ["同一物质在不同反应里角色可以互换，不要把标签焊死。"],
+      },
+      {
+        heading: "4. 配平顺序",
+        bullets: [
+          "拆出变价元素",
+          "用最小公倍数对齐电子得失",
+          "再配氢、氧与电荷",
+          "最后检查原子个数与电荷是否都守恒",
+        ],
+      },
+    ],
   },
   {
+    index: "04",
+    subject: "数学",
     title: "导数入门课提纲",
-    kind: "课件",
+    kind: "占位课件",
     pages: "10 页",
     updated: "2026.09",
     href: "/resources/daoshu-tigang.md",
-    filename: "澄堂-导数入门课提纲.md",
+    filename: "导数入门课提纲-占位.md",
+    summary: "从割线到切线理解导数定义，厘清几何与物理意义、不可导点及驻点与极值区别。",
+    notice: "当前为占位课件提纲，正式课堂配板书与例题。",
+    sections: [
+      {
+        heading: "1. 课前直觉",
+        paragraphs: [
+          "切线、平均变化率、瞬时速度——三者其实在说同一件事：局部有多陡。",
+        ],
+      },
+      {
+        heading: "2. 本课目标",
+        bullets: [
+          "用极限语言说出导数的定义",
+          "能从图像判断导函数的符号",
+          "会算幂函数、多项式的导数",
+          "分清「导数为 0」和「极值」不是一回事",
+        ],
+      },
+      {
+        heading: "3. 板书结构",
+        bullets: [
+          "割线 → 切线（几何演化）",
+          "定义：f'(x₀) = lim (h→0) [f(x₀ + h) - f(x₀)] / h",
+          "几何意义与物理意义对照",
+          "两道易错点：不可导点、驻点非极值",
+        ],
+      },
+      {
+        heading: "4. 课后小练",
+        paragraphs: [
+          "画出抛物线、绝对值、立方三个函数，标出不可导或导数为零的点，并用一句话解释原因。",
+        ],
+      },
+    ],
   },
-] as const;
-
-export const faqs = [
-  {
-    q: "怎么预约试听？",
-    a: "点「预约试听」，留姓名、联系方式和科目。试听 50 分钟。不合适不收费；继续上课，试听按半价。",
-  },
-  {
-    q: "线上还是面授？",
-    a: "都可以。也有一对一和小班。面授在武汉或贵州福泉。课后资料会放到资料区。",
-  },
-  {
-    q: "还有名额吗？",
-    a: "有。具体时间以回复为准。",
-  },
-  {
-    q: "课件能直接下载吗？",
-    a: "可以。公开讲义和笔记在「资料」一栏。完整课后讲义发给在读学生。",
-  },
-] as const;
-
-export const subjectOptions = [
-  "高中数学",
-  "高中物理",
-  "高中化学",
-  "还没定",
-] as const;
-export const slotOptions = [
-  "工作日傍晚",
-  "周六上午",
-  "周六下午",
-  "周日",
-  "再商量",
-] as const;
+];

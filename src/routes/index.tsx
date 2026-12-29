@@ -1,19 +1,25 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { BookProvider } from "@/components/site/forms";
-import { Header } from "@/components/site/header";
-import { Landing } from "@/components/site/landing";
+import { BlogHome } from "@/components/blog/blog-home";
+import { BlogShell } from "@/components/blog/blog-layout";
 
-export const Route = createFileRoute("/")({ component: Home });
+export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "梅杰 · Major — 个人博客与数理化辅导" },
+      {
+        name: "description",
+        content:
+          "华中科技大学 24 级生物信息学基地班梅杰（Major）的个人博客：讲题笔记、生信与代码、随笔与明日香状态表情，附高中数理化辅导独立入口。",
+      },
+    ],
+  }),
+  component: Home,
+});
 
 function Home() {
   return (
-    <BookProvider>
-      <div id="top" className="min-h-dvh bg-paper pb-20 sm:pb-0">
-        <Header />
-        <main>
-          <Landing />
-        </main>
-      </div>
-    </BookProvider>
+    <BlogShell>
+      <BlogHome />
+    </BlogShell>
   );
 }

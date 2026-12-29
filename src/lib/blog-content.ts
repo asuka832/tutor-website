@@ -37,11 +37,11 @@ export const BLOG_CATEGORIES: readonly ("全部" | BlogCategory)[] = [
 
 export const blogIdentity = {
   handle: "Major",
-  name: "梅杰",
-  nameEn: "MEI JIE",
+  name: "Major",
+  nameEn: "MAJOR",
   tagline: "写代码、讲题目、记日常。",
   eyebrow: "WUHAN · FUQUAN",
-  heroTitle: "你好，我是梅杰",
+  heroTitle: "你好，我是 Major",
   heroSubtitle: "华科生信在读，课余带高中数理化，重度明日香党。",
 } as const;
 

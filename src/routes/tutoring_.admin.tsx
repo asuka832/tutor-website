@@ -4,7 +4,7 @@ import { TutoringAdminConsole } from "@/components/site/tutoring-admin";
 export const Route = createFileRoute("/tutoring_/admin")({
   head: () => ({
     meta: [
-      { title: "梅杰 · 老师接单后台" },
+      { title: "Major · 老师接单后台" },
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),

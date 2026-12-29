@@ -4,7 +4,7 @@ import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import { AsukaCursorControl } from "@/components/site/asuka-cursor-control";
 import appCss from "../styles.css?url";
 
-const APP_NAME = "梅杰 · Major — 个人博客";
+const APP_NAME = "Major — 个人博客";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -15,7 +15,7 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "华中科技大学 24 级生物信息学基地班梅杰（Major）的个人博客，记录代码、讲题笔记与日常，并提供高中数学、物理、化学辅导独立入口。",
+          "华中科技大学 24 级生物信息学基地班 Major 的个人博客，记录代码、讲题笔记与日常，并提供高中数学、物理、化学辅导独立入口。",
       },
       { name: "theme-color", content: "#F6F2EC" },
     ],

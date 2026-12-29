@@ -422,20 +422,20 @@
    mounted directly under <body> inherit identical button & slider styles.
    ========================================================================== */
 :root {
-  --br-canvas: #f7f7f5;
+  --br-canvas: #f8f8f6;
   --br-surface: #ffffff;
-  --br-surface-muted: #f0f0ec;
-  --br-ink: #111111;
-  --br-muted: #6b6b66;
-  --br-subtle: #8e8e88;
-  --br-border: rgba(17, 17, 17, 0.08);
-  --br-border-strong: rgba(17, 17, 17, 0.14);
-  --br-green: #26c150;
-  --br-green-hover: #21b348;
-  --br-green-lip: #19943b;
-  --br-blue: #4f7cf6;
-  --br-amber: #f4b835;
-  --br-coral: #eb5e95;
+  --br-surface-muted: #f1f1ed;
+  --br-ink: #141413;
+  --br-muted: #5f5f5a;
+  --br-subtle: #8b8b84;
+  --br-border: rgba(20, 20, 19, 0.08);
+  --br-border-strong: rgba(20, 20, 19, 0.14);
+  --br-green: #1f9d45;
+  --br-green-hover: #198c3c;
+  --br-green-lip: #147130;
+  --br-blue: #3b6ce7;
+  --br-amber: #d49317;
+  --br-coral: #d94a82;
 }
 
 .tutoring-page {
@@ -501,120 +501,101 @@
   box-shadow: 0 1px 0 #d5d5cf;
 }
 
-/* Brilliant 3D tilted hero card marquee */
-.br-deck-perspective {
-  perspective: 1600px;
-}
-
-.br-marquee {
+/* 60fps GPU-composited STEM micro-lab stream (velocity-damped rAF, zero mask-image thrash) */
+.br-stream-viewport {
   position: relative;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(
-    to right,
-    transparent 0%,
-    #000 4.5%,
-    #000 95.5%,
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to right,
-    transparent 0%,
-    #000 4.5%,
-    #000 95.5%,
-    transparent 100%
-  );
+  overflow-x: clip;
+  overflow-y: visible;
 }
 
-.br-marquee-track {
+.br-stream-track {
   display: flex;
   width: max-content;
-  animation: br-marquee-scroll 82s linear infinite;
   will-change: transform;
+  transform: translate3d(0, 0, 0);
 }
 
-.br-marquee:hover .br-marquee-track,
-.br-marquee:focus-within .br-marquee-track,
-.br-marquee[data-paused="true"] .br-marquee-track {
-  animation-play-state: paused;
+.br-stream-fade-left,
+.br-stream-fade-right {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: clamp(28px, 5vw, 84px);
+  pointer-events: none;
+  z-index: 15;
 }
 
-@keyframes br-marquee-scroll {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(-50%, 0, 0);
-  }
+.br-stream-fade-left {
+  left: 0;
+  background: linear-gradient(to right, var(--br-canvas) 0%, rgba(248, 248, 246, 0) 100%);
 }
 
-@media (max-width: 767px) {
-  .br-marquee {
-    -webkit-mask-image: linear-gradient(
-      to right,
-      transparent 0%,
-      #000 3%,
-      #000 97%,
-      transparent 100%
-    );
-    mask-image: linear-gradient(
-      to right,
-      transparent 0%,
-      #000 3%,
-      #000 97%,
-      transparent 100%
-    );
-  }
-  .br-marquee-track {
-    animation-duration: 65s;
-  }
+.br-stream-fade-right {
+  right: 0;
+  background: linear-gradient(to left, var(--br-canvas) 0%, rgba(248, 248, 246, 0) 100%);
 }
 
-.br-iso-card {
+.br-lab-card {
   position: relative;
-  border-radius: 22px;
+  border-radius: 20px;
   background: #ffffff;
-  border: 1px solid rgba(17, 17, 17, 0.06);
-  box-shadow:
-    0 24px 48px -20px rgba(24, 24, 22, 0.14),
-    0 8px 18px -8px rgba(24, 24, 22, 0.06),
-    -3px 4px 0 rgba(228, 228, 222, 0.65);
-  transform: rotateY(15deg) rotateX(7deg) skewY(6.5deg);
-  transform-style: preserve-3d;
+  border: 1px solid rgba(20, 20, 19, 0.08);
+  box-shadow: 0 4px 14px -6px rgba(20, 20, 19, 0.08);
+  contain: layout style paint;
+  transform: translate3d(0, 0, 0);
   transition:
-    transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 340ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 240ms ease;
-  will-change: transform;
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
 }
 
-.br-iso-card:hover,
-.br-iso-card:focus-visible {
-  transform: translateY(-14px) rotateY(4deg) rotateX(2deg) skewY(1.5deg) scale(1.04);
-  border-color: rgba(79, 124, 246, 0.32);
+.br-lab-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0;
   box-shadow:
-    0 32px 60px -18px rgba(24, 24, 22, 0.19),
-    0 12px 24px -10px rgba(79, 124, 246, 0.14),
-    0 2px 0 rgba(228, 228, 222, 0.75);
-  z-index: 30;
+    0 20px 36px -14px rgba(20, 20, 19, 0.16),
+    0 6px 14px -8px rgba(20, 20, 19, 0.08);
+  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@media (max-width: 1023px) {
-  .br-iso-card {
-    transform: rotateY(8deg) rotateX(4deg) skewY(3.5deg);
-  }
-  .br-iso-card:hover,
-  .br-iso-card:focus-visible {
-    transform: translateY(-6px) rotateY(0deg) rotateX(0deg) skewY(0deg) scale(1.02);
-  }
+.br-lab-card:hover,
+.br-lab-card:focus-visible {
+  transform: translate3d(0, -7px, 0) scale(1.016);
+  border-color: rgba(20, 20, 19, 0.2);
+  z-index: 20;
+}
+
+.br-lab-card:hover::after,
+.br-lab-card:focus-visible::after {
+  opacity: 1;
+}
+
+.br-lab-card:active {
+  transform: translate3d(0, -2px, 0) scale(0.995);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .br-marquee-track {
-    animation: none;
-    transform: none;
+  .br-stream-viewport {
+    overflow-x: auto;
+  }
+  .br-stream-track {
+    will-change: auto;
+    transform: none !important;
   }
   .br-marquee-clone {
     display: none;
+  }
+  .br-lab-card,
+  .br-lab-card::after {
+    transition: none;
+  }
+  .br-lab-card:hover,
+  .br-lab-card:focus-visible {
+    transform: none;
   }
 }
 
@@ -663,11 +644,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .br-iso-card {
+  .br-slider::-webkit-slider-thumb {
     transition: none;
-  }
-  .br-iso-card:hover,
-  .br-iso-card:focus-visible {
-    transform: rotateY(15deg) rotateX(7deg) skewY(6.5deg);
   }
 }

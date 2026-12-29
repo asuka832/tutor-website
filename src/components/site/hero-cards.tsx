@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { RotateCcw, Sparkles } from "lucide-react";
 import {
   Dialog,
@@ -28,21 +28,20 @@ type HeroCardMeta = {
   offsetClass: string;
 };
 
-// 12 high-school STEM difficulty cards with a smooth 2-cycle periodic wave
-// so card #12 (translate-y-0) glides seamlessly into cloned card #1 (translate-y-3)
+// 12 high-school STEM difficulty cards with a gentle periodic elevation wave
 const HERO_CARDS: HeroCardMeta[] = [
-  { id: "nested-roots", bookingSubject: "高中数学", subjectColor: "#4F7CF6", offsetClass: "lg:translate-y-3" },
-  { id: "tangent-bound", bookingSubject: "高中数学", subjectColor: "#111111", offsetClass: "lg:translate-y-0" },
-  { id: "conic-eccentricity", bookingSubject: "高中数学", subjectColor: "#D99518", offsetClass: "lg:-translate-y-4" },
-  { id: "em-induction-rod", bookingSubject: "高中物理", subjectColor: "#EB5E95", offsetClass: "lg:-translate-y-5" },
-  { id: "magnetic-circle", bookingSubject: "高中物理", subjectColor: "#7A6BFF", offsetClass: "lg:-translate-y-4" },
-  { id: "acid-delta-ph", bookingSubject: "高中化学", subjectColor: "#4F7CF6", offsetClass: "lg:translate-y-0" },
-  { id: "chem-equilibrium-vt", bookingSubject: "高中化学", subjectColor: "#26C150", offsetClass: "lg:translate-y-3" },
-  { id: "circumscribed-sphere", bookingSubject: "高中数学", subjectColor: "#4F7CF6", offsetClass: "lg:translate-y-0" },
-  { id: "normal-three-sigma", bookingSubject: "高中数学", subjectColor: "#26C150", offsetClass: "lg:-translate-y-4" },
-  { id: "orbital-transfer", bookingSubject: "高中物理", subjectColor: "#F4B835", offsetClass: "lg:-translate-y-5" },
-  { id: "ideal-transformer", bookingSubject: "高中物理", subjectColor: "#EB5E95", offsetClass: "lg:-translate-y-4" },
-  { id: "electrochem-ions", bookingSubject: "高中化学", subjectColor: "#26C150", offsetClass: "lg:translate-y-0" },
+  { id: "nested-roots", bookingSubject: "高中数学", subjectColor: "#3B6CE7", offsetClass: "lg:translate-y-1.5" },
+  { id: "tangent-bound", bookingSubject: "高中数学", subjectColor: "#3B6CE7", offsetClass: "lg:translate-y-0" },
+  { id: "conic-eccentricity", bookingSubject: "高中数学", subjectColor: "#3B6CE7", offsetClass: "lg:-translate-y-1.5" },
+  { id: "em-induction-rod", bookingSubject: "高中物理", subjectColor: "#D94A82", offsetClass: "lg:-translate-y-2" },
+  { id: "magnetic-circle", bookingSubject: "高中物理", subjectColor: "#D94A82", offsetClass: "lg:-translate-y-1.5" },
+  { id: "acid-delta-ph", bookingSubject: "高中化学", subjectColor: "#1F9D45", offsetClass: "lg:translate-y-0" },
+  { id: "chem-equilibrium-vt", bookingSubject: "高中化学", subjectColor: "#1F9D45", offsetClass: "lg:translate-y-1.5" },
+  { id: "circumscribed-sphere", bookingSubject: "高中数学", subjectColor: "#3B6CE7", offsetClass: "lg:translate-y-0" },
+  { id: "normal-three-sigma", bookingSubject: "高中数学", subjectColor: "#3B6CE7", offsetClass: "lg:-translate-y-1.5" },
+  { id: "orbital-transfer", bookingSubject: "高中物理", subjectColor: "#D94A82", offsetClass: "lg:-translate-y-2" },
+  { id: "ideal-transformer", bookingSubject: "高中物理", subjectColor: "#D94A82", offsetClass: "lg:-translate-y-1.5" },
+  { id: "electrochem-ions", bookingSubject: "高中化学", subjectColor: "#1F9D45", offsetClass: "lg:translate-y-0" },
 ];
 
 function isExtraCardId(id: LabCardId): id is ExtraCardId {
@@ -318,7 +317,7 @@ function EquilibriumVtThumb() {
   );
 }
 
-function CardThumbnail({ id }: { id: LabCardId }) {
+const CardThumbnail = memo(function CardThumbnail({ id }: { id: LabCardId }) {
   if (isExtraCardId(id)) {
     return <ExtraCardThumbnail id={id} />;
   }
@@ -338,7 +337,7 @@ function CardThumbnail({ id }: { id: LabCardId }) {
     case "chem-equilibrium-vt":
       return <EquilibriumVtThumb />;
   }
-}
+});
 
 /* --------------------------------------------------------------------------
    7 Real High-School STEM Interactive Micro-Labs (Bilingual ZH / EN)
@@ -1343,21 +1342,135 @@ function InteractiveLab({
   );
 }
 
+type LabFilter = "all" | "高中数学" | "高中物理" | "高中化学";
+
 export function HeroCardDeck() {
   const [activeCard, setActiveCard] = useState<HeroCardMeta | null>(null);
+  const [filter, setFilter] = useState<LabFilter>("all");
   const [resetSeed, setResetSeed] = useState(0);
-  const { lang, overview, trackLab, openBookingModal } = useTutoringApi();
+  const { lang, overview, setSelectedSubject, trackLab, openBookingModal } =
+    useTutoringApi();
   const tc = UI_COPY[lang].cards;
+  const tl = UI_COPY[lang].labs;
+
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const primaryGroupRef = useRef<HTMLDivElement>(null);
+
+  const offsetRef = useRef(0);
+  const speedRef = useRef(0);
+  const loopWidthRef = useRef(0);
+  const hoveredRef = useRef(false);
+  const focusedRef = useRef(false);
+  const modalOpenRef = useRef(false);
+  const inViewRef = useRef(true);
+
+  modalOpenRef.current = activeCard !== null;
+
+  // 60fps velocity-damped marquee loop (zero React re-renders, smooth hover inertia)
+  useEffect(() => {
+    if (filter !== "all") {
+      if (trackRef.current) {
+        trackRef.current.style.transform = "translate3d(0, 0, 0)";
+      }
+      return;
+    }
+
+    const prefersReduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (prefersReduced) return;
+
+    const measure = () => {
+      if (primaryGroupRef.current) {
+        loopWidthRef.current = primaryGroupRef.current.offsetWidth;
+      }
+    };
+    measure();
+
+    const ro = new ResizeObserver(measure);
+    if (primaryGroupRef.current) ro.observe(primaryGroupRef.current);
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        inViewRef.current = entries[0]?.isIntersecting ?? true;
+      },
+      { rootMargin: "120px 0px" },
+    );
+    if (viewportRef.current) io.observe(viewportRef.current);
+
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    const tick = (now: number) => {
+      rafId = window.requestAnimationFrame(tick);
+
+      const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
+      lastTs = now;
+
+      if (document.hidden || !inViewRef.current) return;
+
+      const baseSpeed = window.innerWidth < 768 ? 22 : 30;
+      const shouldStop =
+        hoveredRef.current || focusedRef.current || modalOpenRef.current;
+      const targetSpeed = shouldStop ? 0 : baseSpeed;
+
+      // Exponential damping gives silky vinyl-turntable deceleration instead of a hard brake
+      const damp = 1 - Math.exp(-6.5 * dt);
+      speedRef.current += (targetSpeed - speedRef.current) * damp;
+      if (Math.abs(speedRef.current) < 0.08 && shouldStop) {
+        speedRef.current = 0;
+      }
+
+      const loopWidth = loopWidthRef.current;
+      if (loopWidth > 0 && speedRef.current > 0) {
+        offsetRef.current += speedRef.current * dt;
+        if (offsetRef.current >= loopWidth) {
+          offsetRef.current -= loopWidth;
+        }
+        if (trackRef.current) {
+          trackRef.current.style.transform = `translate3d(${-offsetRef.current.toFixed(2)}px, 0, 0)`;
+        }
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      ro.disconnect();
+      io.disconnect();
+    };
+  }, [filter]);
+
+  function handleSelectFilter(next: LabFilter) {
+    setFilter(next);
+    if (next !== "all") {
+      setSelectedSubject(next);
+    }
+  }
 
   function handleOpenCard(card: HeroCardMeta) {
     setResetSeed((s) => s + 1);
     setActiveCard(card);
+    setSelectedSubject(card.bookingSubject);
     void trackLab(card.id, "open");
   }
 
   const activeMetric = activeCard ? overview?.labs[activeCard.id] : undefined;
+  const filteredCards =
+    filter === "all"
+      ? HERO_CARDS
+      : HERO_CARDS.filter((c) => c.bookingSubject === filter);
 
-  function renderCardButton(card: HeroCardMeta, isClone: boolean) {
+  const filterButtons: Array<{ id: LabFilter; label: string; dot?: string }> = [
+    { id: "all", label: tl.filterAll },
+    { id: "高中数学", label: tl.filterMath, dot: "#3B6CE7" },
+    { id: "高中物理", label: tl.filterPhysics, dot: "#D94A82" },
+    { id: "高中化学", label: tl.filterChemistry, dot: "#1F9D45" },
+  ];
+
+  function renderCardButton(card: HeroCardMeta, isClone: boolean, applyWave: boolean) {
     const copy = HERO_CARD_I18N[card.id][lang];
     return (
       <button
@@ -1368,12 +1481,12 @@ export function HeroCardDeck() {
         tabIndex={isClone ? -1 : undefined}
         onClick={() => handleOpenCard(card)}
         className={cn(
-          "br-iso-card group flex w-[200px] shrink-0 flex-col justify-between p-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F7CF6] sm:w-[214px] lg:w-[212px] lg:p-3.5",
-          card.offsetClass,
+          "br-lab-card group flex w-[212px] shrink-0 flex-col justify-between p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F9D45] sm:w-[224px]",
+          applyWave && card.offsetClass,
         )}
       >
         <div>
-          <p className="text-[11px] leading-[1.3] font-medium text-[#6B6B66] transition-colors group-hover:text-[#111111] xl:text-xs">
+          <p className="text-[12px] leading-[1.35] font-semibold text-[#2A2A27] transition-colors group-hover:text-[#141413]">
             {copy.prompt}
           </p>
           <div className="mt-2.5">
@@ -1381,7 +1494,7 @@ export function HeroCardDeck() {
           </div>
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-black/[0.05] pt-2 text-[10px] text-[#8E8E88]">
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-black/[0.05] pt-2.5 text-[10.5px] text-[#7A7A73]">
           <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-medium">
             <span
               className="size-1.5 shrink-0 rounded-full"
@@ -1390,7 +1503,7 @@ export function HeroCardDeck() {
             />
             <span className="truncate">{copy.subject}</span>
           </span>
-          <span className="shrink-0 whitespace-nowrap font-medium text-[#4F7CF6] opacity-75 transition-opacity group-hover:opacity-100">
+          <span className="shrink-0 whitespace-nowrap font-semibold text-[#1F9D45] opacity-80 transition-opacity group-hover:opacity-100">
             {tc.tryIt}
           </span>
         </div>
@@ -1399,24 +1512,127 @@ export function HeroCardDeck() {
   }
 
   return (
-    <div className="relative mx-auto mt-6 w-full max-w-[1440px] sm:mt-8 lg:mt-9">
-      {/* Seamless slow infinite horizontal marquee (pauses on hover, focus, or open modal) */}
-      <div
-        className="br-marquee br-deck-perspective pt-7 pb-12 lg:pt-10 lg:pb-14"
-        data-paused={activeCard !== null ? "true" : "false"}
-      >
-        <div className="br-marquee-track">
-          <div className="flex shrink-0 items-stretch gap-4 pr-4 sm:gap-5 sm:pr-5">
-            {HERO_CARDS.map((card) => renderCardButton(card, false))}
-          </div>
-          <div
-            aria-hidden="true"
-            className="br-marquee-clone flex shrink-0 items-stretch gap-4 pr-4 sm:gap-5 sm:pr-5"
-          >
-            {HERO_CARDS.map((card) => renderCardButton(card, true))}
+    <section
+      id="labs"
+      aria-label={tl.eyebrow}
+      className="relative mx-auto mt-6 w-full max-w-[1440px] scroll-mt-24 sm:mt-7"
+    >
+      {/* Calm inline filter bar & interaction hint */}
+      <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-3 px-5 sm:px-8">
+        <div
+          role="tablist"
+          aria-label={tl.eyebrow}
+          className="inline-flex flex-wrap items-center gap-1 rounded-full border border-black/[0.08] bg-white/90 p-1"
+        >
+          {filterButtons.map((btn) => {
+            const active = filter === btn.id;
+            return (
+              <button
+                key={btn.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => handleSelectFilter(btn.id)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150",
+                  active
+                    ? "bg-[#141413] text-white"
+                    : "text-[#5F5F5A] hover:text-[#141413]",
+                )}
+              >
+                {btn.dot ? (
+                  <span
+                    className="size-1.5 rounded-full"
+                    style={{ backgroundColor: btn.dot }}
+                    aria-hidden
+                  />
+                ) : null}
+                <span>{btn.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <p className="text-xs font-medium text-[#7A7A73]">{tl.hint}</p>
+      </div>
+
+      {/* Seamless 60fps stream (All 12) OR calm centered grid when filtered */}
+      {filter === "all" ? (
+        <div
+          ref={viewportRef}
+          className="br-stream-viewport pt-6 pb-10 sm:pt-7 sm:pb-12"
+          data-paused={activeCard !== null ? "true" : "false"}
+          onPointerEnter={() => {
+            hoveredRef.current = true;
+          }}
+          onPointerLeave={() => {
+            hoveredRef.current = false;
+          }}
+          onFocusCapture={() => {
+            focusedRef.current = true;
+          }}
+          onBlurCapture={() => {
+            focusedRef.current = false;
+          }}
+        >
+          <div className="br-stream-fade-left" aria-hidden />
+          <div className="br-stream-fade-right" aria-hidden />
+
+          <div ref={trackRef} className="br-stream-track">
+            <div
+              ref={primaryGroupRef}
+              className="flex shrink-0 items-stretch gap-4 pr-4 sm:gap-5 sm:pr-5"
+            >
+              {HERO_CARDS.map((card) => renderCardButton(card, false, true))}
+            </div>
+            <div
+              aria-hidden="true"
+              className="br-marquee-clone flex shrink-0 items-stretch gap-4 pr-4 sm:gap-5 sm:pr-5"
+            >
+              {HERO_CARDS.map((card) => renderCardButton(card, true, true))}
+            </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="mx-auto max-w-[1120px] px-5 pt-6 pb-10 sm:px-8 sm:pt-7 sm:pb-12">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {filteredCards.map((card) => {
+              const copy = HERO_CARD_I18N[card.id][lang];
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  data-card-id={card.id}
+                  onClick={() => handleOpenCard(card)}
+                  className="br-lab-card group flex w-full flex-col justify-between p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F9D45]"
+                >
+                  <div>
+                    <p className="text-[12px] leading-[1.35] font-semibold text-[#2A2A27] transition-colors group-hover:text-[#141413]">
+                      {copy.prompt}
+                    </p>
+                    <div className="mt-2.5">
+                      <CardThumbnail id={card.id} />
+                    </div>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-black/[0.05] pt-2.5 text-[10.5px] text-[#7A7A73]">
+                    <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-medium">
+                      <span
+                        className="size-1.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: card.subjectColor }}
+                        aria-hidden
+                      />
+                      <span className="truncate">{copy.subject}</span>
+                    </span>
+                    <span className="shrink-0 whitespace-nowrap font-semibold text-[#1F9D45]">
+                      {tc.tryIt}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Interactive Micro-Lab Dialog */}
       <Dialog
@@ -1425,28 +1641,28 @@ export function HeroCardDeck() {
           if (!open) setActiveCard(null);
         }}
       >
-        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-3xl border border-black/10 bg-white p-6 text-[#111111] shadow-2xl sm:max-w-[500px] sm:p-7">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-3xl border border-black/10 bg-white p-6 text-[#141413] shadow-2xl sm:max-w-[500px] sm:p-7">
           {activeCard ? (
             <div>
               <div className="flex items-center justify-between pr-8">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F7F7F5] px-3 py-1 text-xs font-medium text-[#5C5C57]">
-                  <Sparkles className="size-3.5 text-[#26C150]" />
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F8F8F6] px-3 py-1 text-xs font-medium text-[#5F5F5A]">
+                  <Sparkles className="size-3.5 text-[#1F9D45]" />
                   {HERO_CARD_I18N[activeCard.id][lang].subject} {tc.labTagSuffix}
                 </span>
                 <button
                   type="button"
                   onClick={() => setResetSeed((s) => s + 1)}
-                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs text-[#6B6B66] transition-colors hover:bg-[#F7F7F5] hover:text-[#111111]"
+                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs text-[#5F5F5A] transition-colors hover:bg-[#F8F8F6] hover:text-[#141413]"
                 >
                   <RotateCcw className="size-3" />
                   {tc.reset}
                 </button>
               </div>
 
-              <DialogTitle className="br-serif mt-4 text-xl font-bold text-[#111111]">
+              <DialogTitle className="br-serif mt-4 text-xl font-bold text-[#141413]">
                 {HERO_CARD_I18N[activeCard.id][lang].prompt}
               </DialogTitle>
-              <DialogDescription className="mt-1.5 text-sm text-[#6B6B66]">
+              <DialogDescription className="mt-1.5 text-sm text-[#5F5F5A]">
                 {HERO_CARD_I18N[activeCard.id][lang].hint}
               </DialogDescription>
 
@@ -1471,7 +1687,7 @@ export function HeroCardDeck() {
               </div>
 
               <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-4">
-                <span className="text-[11px] font-medium text-[#8E8E88] tabular-nums">
+                <span className="text-[11px] font-medium text-[#8B8B84] tabular-nums">
                   {activeMetric
                     ? tc.statsFmt(activeMetric.openCount, activeMetric.solveCount)
                     : tc.fallbackTag}
@@ -1492,6 +1708,6 @@ export function HeroCardDeck() {
           ) : null}
         </DialogContent>
       </Dialog>
-    </div>
+    </section>
   );
 }

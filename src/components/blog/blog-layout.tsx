@@ -71,10 +71,6 @@ export function BlogHeader({ showReadingProgress = false }: { showReadingProgres
           <span className="font-display text-sm font-medium tracking-[0.22em] text-ink">
             {blogIdentity.handle.toUpperCase()}
           </span>
-          <span className="h-3 w-px bg-line-strong" aria-hidden />
-          <span className="font-serif text-base font-medium tracking-wider text-stone transition-colors duration-200 group-hover:text-ink">
-            {blogIdentity.name}
-          </span>
         </Link>
 
         {/* Desktop navigation */}
@@ -135,13 +131,13 @@ export function BlogHeader({ showReadingProgress = false }: { showReadingProgres
             <SheetContent className="border-line bg-paper p-8">
               <SheetTitle className="sr-only">博客导航</SheetTitle>
               <SheetDescription className="sr-only">
-                梅杰个人博客与高中数理化辅导页面导航
+                Major 个人博客与高中数理化辅导页面导航
               </SheetDescription>
               <div className="mt-6 flex h-full flex-col justify-between">
                 <div>
                   <p className="flex items-center gap-2 font-display text-xs tracking-[0.24em] text-dusk">
                     <span className="size-1.5 rounded-full bg-asuka" aria-hidden />
-                    {blogIdentity.handle.toUpperCase()} · {blogIdentity.name}
+                    {blogIdentity.handle.toUpperCase()}
                   </p>
 
                   <nav className="mt-8 flex flex-col border-t border-line" aria-label="移动端导航">
@@ -243,7 +239,7 @@ export function BlogFooter() {
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
               <p className="font-display text-lg font-light tracking-[0.18em] text-ink">
-                {blogIdentity.handle.toUpperCase()} · {blogIdentity.name}
+                {blogIdentity.handle.toUpperCase()}
               </p>
               <span className="border border-asuka/30 bg-asuka-soft/75 px-1.5 py-0.5 font-display text-[10px] tracking-[0.16em] text-asuka-deep">
                 UNIT-02

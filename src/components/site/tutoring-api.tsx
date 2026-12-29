@@ -63,6 +63,8 @@ type OpenBookingOpts = {
 type TutoringApiContextValue = {
   lang: TutoringLang;
   setLang: (next: TutoringLang) => void;
+  selectedSubject: SubjectOption;
+  setSelectedSubject: (next: SubjectOption) => void;
   overview: TutoringOverview | null;
   lastReceipt: BookingReceipt | null;
   openBookingModal: (opts?: OpenBookingOpts) => void;
@@ -73,6 +75,8 @@ type TutoringApiContextValue = {
 const TutoringApiContext = createContext<TutoringApiContextValue>({
   lang: "zh",
   setLang: () => {},
+  selectedSubject: "高中数学",
+  setSelectedSubject: () => {},
   overview: null,
   lastReceipt: null,
   openBookingModal: () => {},
@@ -140,6 +144,7 @@ export function TutoringDataProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<BookingRole>("student");
   const [studentName, setStudentName] = useState("");
   const [grade, setGrade] = useState<GradeOption>("高一");
+  const [selectedSubject, setSelectedSubjectState] = useState<SubjectOption>("高中数学");
   const [subject, setSubject] = useState<SubjectOption>("高中数学");
   const [lessonMode, setLessonMode] = useState<LessonModeOption>("线上 1 对 1");
   const [preferredSlot, setPreferredSlot] = useState<SlotOption>("周六上午");
@@ -212,19 +217,29 @@ export function TutoringDataProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const openBookingModal = useCallback((opts?: OpenBookingOpts) => {
-    setFormError(null);
-    setFieldErrors({});
-    setLookupError(null);
-    if (opts?.role) setRole(opts.role);
-    if (opts?.subject) setSubject(opts.subject);
-    if (opts?.lookupCode) setLookupInput(opts.lookupCode);
-    setActiveTab(opts?.tab ?? "book");
-    if (opts?.tab !== "lookup") {
-      setCreatedReceipt(null);
-    }
-    setDialogOpen(true);
+  const setSelectedSubject = useCallback((next: SubjectOption) => {
+    setSelectedSubjectState(next);
+    setSubject(next);
   }, []);
+
+  const openBookingModal = useCallback(
+    (opts?: OpenBookingOpts) => {
+      setFormError(null);
+      setFieldErrors({});
+      setLookupError(null);
+      if (opts?.role) setRole(opts.role);
+      const nextSubject = opts?.subject ?? selectedSubject;
+      setSelectedSubjectState(nextSubject);
+      setSubject(nextSubject);
+      if (opts?.lookupCode) setLookupInput(opts.lookupCode);
+      setActiveTab(opts?.tab ?? "book");
+      if (opts?.tab !== "lookup") {
+        setCreatedReceipt(null);
+      }
+      setDialogOpen(true);
+    },
+    [selectedSubject],
+  );
 
   const trackNote = useCallback(
     async (noteIndex: NoteIndex, action: "view" | "download") => {
@@ -396,6 +411,8 @@ export function TutoringDataProvider({ children }: { children: ReactNode }) {
       value={{
         lang,
         setLang,
+        selectedSubject,
+        setSelectedSubject,
         overview,
         lastReceipt,
         openBookingModal,

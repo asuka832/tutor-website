@@ -8,7 +8,7 @@ export const Route = createFileRoute("/posts/$slug")({
     const post = getPostBySlug(params.slug);
     return {
       meta: [
-        { title: post ? `${post.title} · 梅杰` : "未找到文章 · 梅杰" },
+        { title: post ? `${post.title} · Major` : "未找到文章 · Major" },
         {
           name: "description",
           content: post?.summary ?? "未找到对应的博客文章。",

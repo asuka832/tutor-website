@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 
-export type SectionId = "top" | "profile" | "subjects" | "notes" | "contact";
+export type SectionId = "top" | "labs" | "profile" | "subjects" | "notes" | "contact";
 
 type NavContextValue = {
   activeSection: SectionId;
@@ -36,6 +36,7 @@ function parseSectionId(href: string): SectionId | null {
   const clean = href.replace(/^#/, "");
   if (
     clean === "top" ||
+    clean === "labs" ||
     clean === "profile" ||
     clean === "subjects" ||
     clean === "notes" ||
@@ -66,7 +67,7 @@ export function NavigationTransitionProvider({ children }: { children: ReactNode
 
   // Track active section with IntersectionObserver (zero scroll-frame React re-renders)
   useEffect(() => {
-    const ids: SectionId[] = ["top", "profile", "subjects", "notes", "contact"];
+    const ids: SectionId[] = ["top", "labs", "profile", "notes", "contact"];
     const elements = ids
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => el !== null);

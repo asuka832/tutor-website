@@ -22,8 +22,8 @@ export function Header() {
   const tn = UI_COPY[lang].nav;
 
   const headerLinks = [
+    { href: "#labs", label: tn.labs },
     { href: "#profile", label: tn.profile },
-    { href: "#subjects", label: tn.subjects },
     { href: "#notes", label: tn.notes },
   ] as const;
 
@@ -38,8 +38,8 @@ export function Header() {
   }
 
   return (
-    <header className="sticky top-0 z-40 px-4 pt-4 pb-2 sm:px-6 lg:px-8">
-      <div className="mx-auto flex h-14 max-w-[1160px] items-center justify-between gap-3 rounded-full border border-black/[0.08] bg-white/95 px-4 shadow-[0_2px_14px_rgba(17,17,17,0.04)] backdrop-blur-md sm:px-6">
+    <header className="sticky top-0 z-40 px-4 pt-3.5 pb-2 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-14 max-w-[1120px] items-center justify-between gap-3 rounded-full border border-black/[0.08] bg-white/95 px-4 shadow-[0_2px_14px_rgba(20,20,19,0.04)] backdrop-blur-md sm:px-6">
         {/* Left: Crisp Brilliant-style geometric brand wordmark + single-line nav links */}
         <div className="flex items-center gap-7 lg:gap-9">
           <a
@@ -50,9 +50,11 @@ export function Header() {
             <span className="text-[19px] font-extrabold tracking-[-0.03em]">
               {profile.alias}
             </span>
-            <span className="text-xs font-semibold text-[#8E8E88]">
-              {UI_COPY[lang].brandSub}
-            </span>
+            {UI_COPY[lang].brandSub ? (
+              <span className="text-xs font-semibold text-[#8E8E88]">
+                {UI_COPY[lang].brandSub}
+              </span>
+            ) : null}
           </a>
 
           <nav className="hidden items-center gap-6 md:flex lg:gap-7" aria-label={tn.menuTitle}>
@@ -143,7 +145,7 @@ export function Header() {
               <div className="mt-4 flex h-full flex-col justify-between">
                 <div>
                   <p className="br-brand text-lg font-extrabold tracking-tight text-[#111111]">
-                    {profile.alias} {UI_COPY[lang].brandSub}
+                    {profile.alias}
                   </p>
                   <p className="mt-1 text-xs text-[#6B6B66]">{tn.roleSubtitle}</p>
 

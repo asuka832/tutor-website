@@ -233,9 +233,9 @@ export function TutoringAdminConsole() {
   // Reflect unread arrivals in browser tab title
   useEffect(() => {
     if (newArrivalCount > 0) {
-      document.title = `(${newArrivalCount} 新单) 梅杰 · 老师接单后台`;
+      document.title = `(${newArrivalCount} 新单) Major · 老师接单后台`;
     } else {
-      document.title = "梅杰 · 老师接单后台";
+      document.title = "Major · 老师接单后台";
     }
   }, [newArrivalCount]);
 

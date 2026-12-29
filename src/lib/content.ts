@@ -23,12 +23,12 @@ export type NoteItem = {
 };
 
 export const profile = {
-  name: "梅杰",
-  nameEn: "MEI JIE",
+  name: "Major",
+  nameEn: "MAJOR",
   alias: "Major",
   role: "高中数学 · 物理 · 化学辅导",
   eyebrow: "WUHAN · FUQUAN · ONLINE",
-  headlineTop: "梅杰",
+  headlineTop: "Major",
   headlineBottom: "高中数学、物理与化学",
   lede: "华中科技大学（985 / 双一流）24 级生信基地班在读，带过十余名高中生，重概念与草图推导。",
   schoolShort: "华中科技大学",
@@ -42,7 +42,7 @@ export const profile = {
   phoneDisplay: "153 2964 7698",
   email: "3516878176mjmjmj@gmail.com",
   bioParagraphs: [
-    "贵州都匀一中物化生特重班毕业，高考后一直带高中数理化。讲课不赶进度，习惯先把概念和草图讲透再练题。",
+    "贵州都匀一中物化生特重班毕业，高考后持续辅导高中数理化两年多。授课注重先把概念边界与草图推导讲清楚，再结合错题针对性练习。",
   ],
 } as const;
 
@@ -79,7 +79,7 @@ export const gaokao = {
 
 export const lessonSpecs = [
   { label: "单节课时", value: "50 分钟" },
-  { label: "试听说明", value: "不合适不收费；继续上课的话，试听按半价算" },
+  { label: "试听规则", value: "不合适不收费，续课按半价计" },
   { label: "上课班型", value: "一对一 / 小班" },
   { label: "授课范围", value: "线上，或武汉、贵州福泉面授" },
 ] as const;
@@ -131,13 +131,13 @@ export const notes: readonly NoteItem[] = [
     index: "01",
     subject: "数学",
     title: "函数思想讲义",
-    kind: "占位讲义",
+    kind: "课堂导引",
     pages: "12 页",
     updated: "2026.08",
     href: "/resources/hanshu-sixiang.md",
-    filename: "函数思想讲义-占位.md",
+    filename: "Major-函数思想讲义.md",
     summary: "从定义域、对应规则与值域三问切入，辨析解析式、图像与复合反函数。",
-    notice: "当前为占位示例讲义，正式版将替换为完整授课课件。",
+    notice: "本页为课堂核心框架公开版，正式授课配套完整板书推导与分层例题。",
     sections: [
       {
         heading: "1. 函数是什么",
@@ -181,13 +181,13 @@ export const notes: readonly NoteItem[] = [
     index: "02",
     subject: "物理",
     title: "牛顿定律图示笔记",
-    kind: "占位笔记",
+    kind: "图示笔记",
     pages: "8 页",
     updated: "2026.07",
     href: "/resources/niudun-tushi.md",
-    filename: "牛顿定律图示笔记-占位.md",
+    filename: "Major-牛顿定律图示笔记.md",
     summary: "规范受力图绘制顺序，厘清矢量投影、连接体隔离以及作用力与平衡力区别。",
-    notice: "当前为占位示例笔记，正式版将替换为完整图示讲义。",
+    notice: "本页为课堂受力分析公开框架，正式授课结合多体动力学分层训练展开。",
     sections: [
       {
         heading: "1. 画受力图的顺序",
@@ -224,13 +224,13 @@ export const notes: readonly NoteItem[] = [
     index: "03",
     subject: "化学",
     title: "氧化还原入门卡",
-    kind: "占位卡片",
+    kind: "速查卡片",
     pages: "6 页",
     updated: "2026.09",
     href: "/resources/yanghua-hanyuan.md",
-    filename: "氧化还原入门卡-占位.md",
+    filename: "Major-氧化还原入门卡.md",
     summary: "抛开死背口诀，以电子得失和化合价升降守恒为核心理顺配平步骤。",
-    notice: "当前为占位示例提纲，正式课堂配板书、方程式与例题。",
+    notice: "本页为课堂配平核心思路公开版，正式授课配板书方程式与高考真题精练。",
     sections: [
       {
         heading: "1. 先分清两件事",
@@ -274,13 +274,13 @@ export const notes: readonly NoteItem[] = [
     index: "04",
     subject: "数学",
     title: "导数入门课提纲",
-    kind: "占位课件",
+    kind: "专题提纲",
     pages: "10 页",
     updated: "2026.09",
     href: "/resources/daoshu-tigang.md",
-    filename: "导数入门课提纲-占位.md",
+    filename: "Major-导数入门课提纲.md",
     summary: "从割线到切线理解导数定义，厘清几何与物理意义、不可导点及驻点与极值区别。",
-    notice: "当前为占位课件提纲，正式课堂配板书与例题。",
+    notice: "本页为课堂导数入门核心提纲，正式授课含参数图像讨论与压轴题拆解。",
     sections: [
       {
         heading: "1. 课前直觉",

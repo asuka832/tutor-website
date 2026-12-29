@@ -1,6 +1,6 @@
-# 梅杰 · Major — 个人博客与高中数理化辅导
+# Major — 个人博客与高中数理化辅导
 
-华中科技大学 24 级生物信息学基地班梅杰（Major）的个人博客与教学站点。
+华中科技大学 24 级生物信息学基地班 Major 的个人博客与教学站点。
 
 ## 页面结构
 
@@ -13,4 +13,4 @@
 
 - 博客近况、入口卡片、明日香状态配置与文章数据位于 [`src/lib/blog-content.ts`](src/lib/blog-content.ts) 与 [`src/lib/asuka-moods.ts`](src/lib/asuka-moods.ts)
 - 家教页面文案与数据结构集中在 [`src/lib/content.ts`](src/lib/content.ts)
-- 公开占位讲义位于 `public/resources/`
+- 公开讲义位于 `public/resources/`

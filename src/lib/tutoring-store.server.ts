@@ -1,6 +1,9 @@
 import {
   LAB_CARD_IDS,
   NOTE_INDICES,
+  type AdminBookingCounts,
+  type AdminBookingRecord,
+  type AdminUpdateBookingInput,
   type BookingReceipt,
   type BookingRole,
   type BookingStatus,
@@ -11,12 +14,16 @@ import {
   type LessonModeOption,
   type NoteIndex,
   type NoteMetric,
+  type NotifyChannel,
+  type NotifyLogItem,
+  type NotifySettings,
   type SlotOption,
   type SubjectOption,
   type TutoringOverview,
 } from "@/lib/tutoring-schema";
 
 type BookingRow = {
+  id?: number;
   booking_code: string;
   role: BookingRole;
   student_name: string;
@@ -25,8 +32,11 @@ type BookingRow = {
   lesson_mode: LessonModeOption;
   preferred_slot: SlotOption;
   contact: string;
+  note?: string;
+  teacher_notes?: string;
   status: BookingStatus;
   created_at: string | Date;
+  updated_at?: string | Date | null;
 };
 
 type NoteMetricRow = {
@@ -41,6 +51,30 @@ type LabMetricRow = {
   solve_count: number;
 };
 
+type NotifySettingsRow = {
+  ntfy_enabled: boolean | number;
+  ntfy_server: string;
+  ntfy_topic: string;
+  webhook_enabled: boolean | number;
+  webhook_url: string;
+  resend_enabled: boolean | number;
+  resend_api_key: string;
+  resend_to: string;
+  resend_from: string;
+  telegram_enabled: boolean | number;
+  telegram_bot_token: string;
+  telegram_chat_id: string;
+};
+
+type NotifyLogRow = {
+  id: number;
+  booking_code: string;
+  channel: NotifyChannel;
+  status: "ok" | "error";
+  detail: string;
+  created_at: string | Date;
+};
+
 /** Minimal structural type for Cloudflare D1Database binding (no extra npm dep). */
 interface D1Prepared {
   bind(...values: unknown[]): D1Prepared;
@@ -53,6 +87,21 @@ interface D1Like {
   prepare(query: string): D1Prepared;
   batch(statements: D1Prepared[]): Promise<unknown>;
 }
+
+export const DEFAULT_NOTIFY_SETTINGS: NotifySettings = {
+  ntfyEnabled: false,
+  ntfyServer: "https://ntfy.sh",
+  ntfyTopic: "",
+  webhookEnabled: false,
+  webhookUrl: "",
+  resendEnabled: false,
+  resendApiKey: "",
+  resendTo: "",
+  resendFrom: "onboarding@resend.dev",
+  telegramEnabled: false,
+  telegramBotToken: "",
+  telegramChatId: "",
+};
 
 async function getD1FromRequest(request?: Request): Promise<D1Like | null> {
   const cfEnv = (
@@ -102,8 +151,10 @@ async function ensureD1Schema(db: D1Like): Promise<void> {
         preferred_slot TEXT NOT NULL,
         contact TEXT NOT NULL,
         note TEXT NOT NULL DEFAULT '',
+        teacher_notes TEXT NOT NULL DEFAULT '',
         status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'completed', 'cancelled')),
-        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
       )
     `),
     db.prepare(`
@@ -126,6 +177,39 @@ async function ensureD1Schema(db: D1Like): Promise<void> {
         updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
       )
     `),
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS tutoring_notify_settings (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        ntfy_enabled INTEGER NOT NULL DEFAULT 0,
+        ntfy_server TEXT NOT NULL DEFAULT 'https://ntfy.sh',
+        ntfy_topic TEXT NOT NULL DEFAULT '',
+        webhook_enabled INTEGER NOT NULL DEFAULT 0,
+        webhook_url TEXT NOT NULL DEFAULT '',
+        resend_enabled INTEGER NOT NULL DEFAULT 0,
+        resend_api_key TEXT NOT NULL DEFAULT '',
+        resend_to TEXT NOT NULL DEFAULT '',
+        resend_from TEXT NOT NULL DEFAULT 'onboarding@resend.dev',
+        telegram_enabled INTEGER NOT NULL DEFAULT 0,
+        telegram_bot_token TEXT NOT NULL DEFAULT '',
+        telegram_chat_id TEXT NOT NULL DEFAULT '',
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      )
+    `),
+    db.prepare("INSERT OR IGNORE INTO tutoring_notify_settings (id) VALUES (1)"),
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS tutoring_notify_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        booking_code TEXT NOT NULL DEFAULT '',
+        channel TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('ok', 'error')),
+        detail TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      )
+    `),
+    db.prepare(`
+      CREATE INDEX IF NOT EXISTS idx_tutoring_notify_logs_created_at
+        ON tutoring_notify_logs (created_at DESC)
+    `),
     ...NOTE_INDICES.map((idx) =>
       db
         .prepare("INSERT OR IGNORE INTO tutoring_note_metrics (note_index) VALUES (?)")
@@ -139,6 +223,23 @@ async function ensureD1Schema(db: D1Like): Promise<void> {
   ];
 
   await db.batch(stmts);
+
+  // Backfill new columns for existing D1 tutoring_bookings table cleanly
+  const colsRes = await db
+    .prepare("PRAGMA table_info(tutoring_bookings)")
+    .all<{ name: string }>();
+  const colNames = new Set((colsRes.results ?? []).map((c) => c.name));
+  if (!colNames.has("teacher_notes")) {
+    await db
+      .prepare("ALTER TABLE tutoring_bookings ADD COLUMN teacher_notes TEXT NOT NULL DEFAULT ''")
+      .run();
+  }
+  if (!colNames.has("updated_at")) {
+    await db
+      .prepare("ALTER TABLE tutoring_bookings ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''")
+      .run();
+  }
+
   d1Initialized.add(db);
 }
 
@@ -177,11 +278,15 @@ function generateBookingCode(): string {
   return `MJ-${yy}${mm}${dd}-${suffix}`;
 }
 
+function toIso(value: string | Date | null | undefined, fallback?: string): string {
+  if (!value) return fallback ?? new Date().toISOString();
+  if (value instanceof Date) return value.toISOString();
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toISOString();
+}
+
 function toReceipt(row: BookingRow): BookingReceipt {
-  const createdAt =
-    row.created_at instanceof Date
-      ? row.created_at.toISOString()
-      : new Date(row.created_at).toISOString();
+  const createdAt = toIso(row.created_at);
   return {
     bookingCode: row.booking_code,
     role: row.role,
@@ -193,6 +298,56 @@ function toReceipt(row: BookingRow): BookingReceipt {
     contactMasked: maskContact(row.contact),
     status: row.status,
     createdAt,
+  };
+}
+
+function toAdminRecord(row: BookingRow): AdminBookingRecord {
+  const createdAt = toIso(row.created_at);
+  const updatedAt = row.updated_at ? toIso(row.updated_at, createdAt) : createdAt;
+  return {
+    id: Number(row.id ?? 0),
+    bookingCode: row.booking_code,
+    role: row.role,
+    studentName: row.student_name,
+    grade: row.grade,
+    subject: row.subject,
+    lessonMode: row.lesson_mode,
+    preferredSlot: row.preferred_slot,
+    contact: row.contact,
+    note: row.note ?? "",
+    teacherNotes: row.teacher_notes ?? "",
+    status: row.status,
+    createdAt,
+    updatedAt,
+  };
+}
+
+function toNotifySettings(row: NotifySettingsRow | null | undefined): NotifySettings {
+  if (!row) return { ...DEFAULT_NOTIFY_SETTINGS };
+  return {
+    ntfyEnabled: Boolean(row.ntfy_enabled),
+    ntfyServer: (row.ntfy_server || "https://ntfy.sh").trim(),
+    ntfyTopic: (row.ntfy_topic || "").trim(),
+    webhookEnabled: Boolean(row.webhook_enabled),
+    webhookUrl: (row.webhook_url || "").trim(),
+    resendEnabled: Boolean(row.resend_enabled),
+    resendApiKey: (row.resend_api_key || "").trim(),
+    resendTo: (row.resend_to || "").trim(),
+    resendFrom: (row.resend_from || "onboarding@resend.dev").trim(),
+    telegramEnabled: Boolean(row.telegram_enabled),
+    telegramBotToken: (row.telegram_bot_token || "").trim(),
+    telegramChatId: (row.telegram_chat_id || "").trim(),
+  };
+}
+
+function toNotifyLog(row: NotifyLogRow): NotifyLogItem {
+  return {
+    id: Number(row.id),
+    bookingCode: row.booking_code,
+    channel: row.channel,
+    status: row.status,
+    detail: row.detail,
+    createdAt: toIso(row.created_at),
   };
 }
 
@@ -277,23 +432,24 @@ export async function getTutoringOverview(
   );
 }
 
-export async function createTutoringBooking(
+export async function createTutoringBookingWithRecord(
   input: CreateBookingInput,
   request?: Request,
-): Promise<BookingReceipt> {
+): Promise<{ receipt: BookingReceipt; record: AdminBookingRecord }> {
   const d1 = await getD1FromRequest(request);
   if (d1) {
     await ensureD1Schema(d1);
     for (let attempt = 0; attempt < 3; attempt++) {
       const code = generateBookingCode();
-      const createdAt = new Date().toISOString();
+      const nowIso = new Date().toISOString();
       try {
         await d1
           .prepare(
             `INSERT INTO tutoring_bookings (
               booking_code, role, student_name, grade, subject,
-              lesson_mode, preferred_slot, contact, note, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              lesson_mode, preferred_slot, contact, note, teacher_notes,
+              created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?)`,
           )
           .bind(
             code,
@@ -305,19 +461,23 @@ export async function createTutoringBooking(
             input.preferredSlot,
             input.contact,
             input.note,
-            createdAt,
+            nowIso,
+            nowIso,
           )
           .run();
 
         const row = await d1
           .prepare(
-            `SELECT booking_code, role, student_name, grade, subject,
-                    lesson_mode, preferred_slot, contact, status, created_at
+            `SELECT id, booking_code, role, student_name, grade, subject,
+                    lesson_mode, preferred_slot, contact, note, teacher_notes,
+                    status, created_at, updated_at
              FROM tutoring_bookings WHERE booking_code = ? LIMIT 1`,
           )
           .bind(code)
           .first<BookingRow>();
-        if (row) return toReceipt(row);
+        if (row) {
+          return { receipt: toReceipt(row), record: toAdminRecord(row) };
+        }
       } catch (err) {
         const msg = String((err as Error)?.message ?? "");
         if (msg.includes("UNIQUE") && attempt < 2) continue;
@@ -356,6 +516,7 @@ export async function createTutoringBooking(
           ${input.note}
         )
         RETURNING
+          id,
           booking_code,
           role,
           student_name,
@@ -364,10 +525,15 @@ export async function createTutoringBooking(
           lesson_mode,
           preferred_slot,
           contact,
+          note,
+          teacher_notes,
           status,
-          created_at
+          created_at,
+          updated_at
       `;
-      if (rows[0]) return toReceipt(rows[0]);
+      if (rows[0]) {
+        return { receipt: toReceipt(rows[0]), record: toAdminRecord(rows[0]) };
+      }
     } catch (err) {
       const pgCode = (err as { code?: string })?.code;
       if (pgCode === "23505" && attempt < 2) continue;
@@ -376,6 +542,14 @@ export async function createTutoringBooking(
   }
 
   throw new Error("无法生成唯一预约码，请稍后重试");
+}
+
+export async function createTutoringBooking(
+  input: CreateBookingInput,
+  request?: Request,
+): Promise<BookingReceipt> {
+  const { receipt } = await createTutoringBookingWithRecord(input, request);
+  return receipt;
 }
 
 export async function getTutoringBookingByCode(
@@ -415,6 +589,399 @@ export async function getTutoringBookingByCode(
     LIMIT 1
   `;
   return rows[0] ? toReceipt(rows[0]) : null;
+}
+
+export async function listAdminBookings(
+  filters: { status?: string; q?: string },
+  request?: Request,
+): Promise<{
+  counts: AdminBookingCounts;
+  bookings: AdminBookingRecord[];
+  latestCreatedAt: string | null;
+}> {
+  const d1 = await getD1FromRequest(request);
+  let allRows: BookingRow[];
+
+  if (d1) {
+    await ensureD1Schema(d1);
+    const res = await d1
+      .prepare(
+        `SELECT id, booking_code, role, student_name, grade, subject,
+                lesson_mode, preferred_slot, contact, note, teacher_notes,
+                status, created_at, updated_at
+         FROM tutoring_bookings
+         ORDER BY created_at DESC, id DESC`,
+      )
+      .all<BookingRow>();
+    allRows = res.results ?? [];
+  } else {
+    const { getSql } = await import("@/lib/db");
+    const sql = await getSql();
+    allRows = await sql<BookingRow>`
+      SELECT
+        id,
+        booking_code,
+        role,
+        student_name,
+        grade,
+        subject,
+        lesson_mode,
+        preferred_slot,
+        contact,
+        note,
+        teacher_notes,
+        status,
+        created_at,
+        updated_at
+      FROM tutoring_bookings
+      ORDER BY created_at DESC, id DESC
+    `;
+  }
+
+  const allRecords = allRows.map(toAdminRecord);
+  const counts: AdminBookingCounts = {
+    total: allRecords.length,
+    pending: 0,
+    confirmed: 0,
+    completed: 0,
+    cancelled: 0,
+  };
+  for (const r of allRecords) {
+    counts[r.status] += 1;
+  }
+
+  const statusFilter =
+    filters.status && filters.status !== "all" ? filters.status : null;
+  const q = (filters.q ?? "").trim().toLowerCase();
+
+  const bookings = allRecords.filter((item) => {
+    if (statusFilter && item.status !== statusFilter) return false;
+    if (!q) return true;
+    const haystack = [
+      item.bookingCode,
+      item.studentName,
+      item.contact,
+      item.subject,
+      item.grade,
+      item.lessonMode,
+      item.preferredSlot,
+      item.note,
+      item.teacherNotes,
+    ]
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(q);
+  });
+
+  return {
+    counts,
+    bookings,
+    latestCreatedAt: allRecords[0]?.createdAt ?? null,
+  };
+}
+
+export async function updateAdminBooking(
+  bookingCode: string,
+  input: AdminUpdateBookingInput,
+  request?: Request,
+): Promise<AdminBookingRecord | null> {
+  const d1 = await getD1FromRequest(request);
+  const nowIso = new Date().toISOString();
+
+  if (d1) {
+    await ensureD1Schema(d1);
+    const existing = await d1
+      .prepare(
+        `SELECT id, booking_code, role, student_name, grade, subject,
+                lesson_mode, preferred_slot, contact, note, teacher_notes,
+                status, created_at, updated_at
+         FROM tutoring_bookings WHERE booking_code = ? LIMIT 1`,
+      )
+      .bind(bookingCode)
+      .first<BookingRow>();
+    if (!existing) return null;
+
+    const nextStatus = input.status ?? existing.status;
+    const nextNotes =
+      input.teacherNotes !== undefined
+        ? input.teacherNotes
+        : (existing.teacher_notes ?? "");
+
+    await d1
+      .prepare(
+        `UPDATE tutoring_bookings
+         SET status = ?, teacher_notes = ?, updated_at = ?
+         WHERE booking_code = ?`,
+      )
+      .bind(nextStatus, nextNotes, nowIso, bookingCode)
+      .run();
+
+    const updated = await d1
+      .prepare(
+        `SELECT id, booking_code, role, student_name, grade, subject,
+                lesson_mode, preferred_slot, contact, note, teacher_notes,
+                status, created_at, updated_at
+         FROM tutoring_bookings WHERE booking_code = ? LIMIT 1`,
+      )
+      .bind(bookingCode)
+      .first<BookingRow>();
+    return updated ? toAdminRecord(updated) : null;
+  }
+
+  const { getSql } = await import("@/lib/db");
+  const sql = await getSql();
+  const existingRows = await sql<BookingRow>`
+    SELECT id, status, teacher_notes
+    FROM tutoring_bookings
+    WHERE booking_code = ${bookingCode}
+    LIMIT 1
+  `;
+  const existing = existingRows[0];
+  if (!existing) return null;
+
+  const nextStatus = input.status ?? existing.status;
+  const nextNotes =
+    input.teacherNotes !== undefined
+      ? input.teacherNotes
+      : (existing.teacher_notes ?? "");
+
+  const updatedRows = await sql<BookingRow>`
+    UPDATE tutoring_bookings
+    SET
+      status = ${nextStatus},
+      teacher_notes = ${nextNotes},
+      updated_at = now()
+    WHERE booking_code = ${bookingCode}
+    RETURNING
+      id,
+      booking_code,
+      role,
+      student_name,
+      grade,
+      subject,
+      lesson_mode,
+      preferred_slot,
+      contact,
+      note,
+      teacher_notes,
+      status,
+      created_at,
+      updated_at
+  `;
+  return updatedRows[0] ? toAdminRecord(updatedRows[0]) : null;
+}
+
+export async function getNotifySettings(
+  request?: Request,
+): Promise<NotifySettings> {
+  const d1 = await getD1FromRequest(request);
+  if (d1) {
+    await ensureD1Schema(d1);
+    const row = await d1
+      .prepare(
+        `SELECT ntfy_enabled, ntfy_server, ntfy_topic,
+                webhook_enabled, webhook_url,
+                resend_enabled, resend_api_key, resend_to, resend_from,
+                telegram_enabled, telegram_bot_token, telegram_chat_id
+         FROM tutoring_notify_settings WHERE id = 1 LIMIT 1`,
+      )
+      .first<NotifySettingsRow>();
+    return toNotifySettings(row);
+  }
+
+  const { getSql } = await import("@/lib/db");
+  const sql = await getSql();
+  const rows = await sql<NotifySettingsRow>`
+    SELECT
+      ntfy_enabled,
+      ntfy_server,
+      ntfy_topic,
+      webhook_enabled,
+      webhook_url,
+      resend_enabled,
+      resend_api_key,
+      resend_to,
+      resend_from,
+      telegram_enabled,
+      telegram_bot_token,
+      telegram_chat_id
+    FROM tutoring_notify_settings
+    WHERE id = 1
+    LIMIT 1
+  `;
+  return toNotifySettings(rows[0]);
+}
+
+export async function saveNotifySettings(
+  settings: NotifySettings,
+  request?: Request,
+): Promise<NotifySettings> {
+  const d1 = await getD1FromRequest(request);
+  const nowIso = new Date().toISOString();
+
+  if (d1) {
+    await ensureD1Schema(d1);
+    await d1
+      .prepare(
+        `INSERT INTO tutoring_notify_settings (
+          id, ntfy_enabled, ntfy_server, ntfy_topic,
+          webhook_enabled, webhook_url,
+          resend_enabled, resend_api_key, resend_to, resend_from,
+          telegram_enabled, telegram_bot_token, telegram_chat_id,
+          updated_at
+        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          ntfy_enabled = excluded.ntfy_enabled,
+          ntfy_server = excluded.ntfy_server,
+          ntfy_topic = excluded.ntfy_topic,
+          webhook_enabled = excluded.webhook_enabled,
+          webhook_url = excluded.webhook_url,
+          resend_enabled = excluded.resend_enabled,
+          resend_api_key = excluded.resend_api_key,
+          resend_to = excluded.resend_to,
+          resend_from = excluded.resend_from,
+          telegram_enabled = excluded.telegram_enabled,
+          telegram_bot_token = excluded.telegram_bot_token,
+          telegram_chat_id = excluded.telegram_chat_id,
+          updated_at = excluded.updated_at`,
+      )
+      .bind(
+        settings.ntfyEnabled ? 1 : 0,
+        settings.ntfyServer || "https://ntfy.sh",
+        settings.ntfyTopic,
+        settings.webhookEnabled ? 1 : 0,
+        settings.webhookUrl,
+        settings.resendEnabled ? 1 : 0,
+        settings.resendApiKey,
+        settings.resendTo,
+        settings.resendFrom || "onboarding@resend.dev",
+        settings.telegramEnabled ? 1 : 0,
+        settings.telegramBotToken,
+        settings.telegramChatId,
+        nowIso,
+      )
+      .run();
+    return getNotifySettings(request);
+  }
+
+  const { getSql } = await import("@/lib/db");
+  const sql = await getSql();
+  await sql`
+    INSERT INTO tutoring_notify_settings (
+      id,
+      ntfy_enabled,
+      ntfy_server,
+      ntfy_topic,
+      webhook_enabled,
+      webhook_url,
+      resend_enabled,
+      resend_api_key,
+      resend_to,
+      resend_from,
+      telegram_enabled,
+      telegram_bot_token,
+      telegram_chat_id,
+      updated_at
+    ) VALUES (
+      1,
+      ${settings.ntfyEnabled},
+      ${settings.ntfyServer || "https://ntfy.sh"},
+      ${settings.ntfyTopic},
+      ${settings.webhookEnabled},
+      ${settings.webhookUrl},
+      ${settings.resendEnabled},
+      ${settings.resendApiKey},
+      ${settings.resendTo},
+      ${settings.resendFrom || "onboarding@resend.dev"},
+      ${settings.telegramEnabled},
+      ${settings.telegramBotToken},
+      ${settings.telegramChatId},
+      now()
+    )
+    ON CONFLICT (id) DO UPDATE SET
+      ntfy_enabled = EXCLUDED.ntfy_enabled,
+      ntfy_server = EXCLUDED.ntfy_server,
+      ntfy_topic = EXCLUDED.ntfy_topic,
+      webhook_enabled = EXCLUDED.webhook_enabled,
+      webhook_url = EXCLUDED.webhook_url,
+      resend_enabled = EXCLUDED.resend_enabled,
+      resend_api_key = EXCLUDED.resend_api_key,
+      resend_to = EXCLUDED.resend_to,
+      resend_from = EXCLUDED.resend_from,
+      telegram_enabled = EXCLUDED.telegram_enabled,
+      telegram_bot_token = EXCLUDED.telegram_bot_token,
+      telegram_chat_id = EXCLUDED.telegram_chat_id,
+      updated_at = now()
+  `;
+  return getNotifySettings(request);
+}
+
+export async function recordNotifyLog(
+  entry: {
+    bookingCode: string;
+    channel: NotifyChannel;
+    status: "ok" | "error";
+    detail: string;
+  },
+  request?: Request,
+): Promise<void> {
+  const safeDetail = entry.detail.slice(0, 400);
+  const d1 = await getD1FromRequest(request);
+  if (d1) {
+    await ensureD1Schema(d1);
+    await d1
+      .prepare(
+        `INSERT INTO tutoring_notify_logs (booking_code, channel, status, detail, created_at)
+         VALUES (?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        entry.bookingCode,
+        entry.channel,
+        entry.status,
+        safeDetail,
+        new Date().toISOString(),
+      )
+      .run();
+    return;
+  }
+
+  const { getSql } = await import("@/lib/db");
+  const sql = await getSql();
+  await sql`
+    INSERT INTO tutoring_notify_logs (booking_code, channel, status, detail)
+    VALUES (${entry.bookingCode}, ${entry.channel}, ${entry.status}, ${safeDetail})
+  `;
+}
+
+export async function listNotifyLogs(
+  limit = 20,
+  request?: Request,
+): Promise<NotifyLogItem[]> {
+  const safeLimit = Math.max(1, Math.min(50, limit));
+  const d1 = await getD1FromRequest(request);
+  if (d1) {
+    await ensureD1Schema(d1);
+    const res = await d1
+      .prepare(
+        `SELECT id, booking_code, channel, status, detail, created_at
+         FROM tutoring_notify_logs
+         ORDER BY id DESC
+         LIMIT ?`,
+      )
+      .bind(safeLimit)
+      .all<NotifyLogRow>();
+    return (res.results ?? []).map(toNotifyLog);
+  }
+
+  const { getSql } = await import("@/lib/db");
+  const sql = await getSql();
+  const rows = await sql<NotifyLogRow>`
+    SELECT id, booking_code, channel, status, detail, created_at
+    FROM tutoring_notify_logs
+    ORDER BY id DESC
+    LIMIT ${safeLimit}
+  `;
+  return rows.map(toNotifyLog);
 }
 
 export async function trackNoteMetric(

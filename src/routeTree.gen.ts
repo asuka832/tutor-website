@@ -13,10 +13,15 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as TutoringRouteImport } from './routes/tutoring'
 import { Route as PostsIndexRouteImport } from './routes/posts/index'
 import { Route as PostsSlugRouteImport } from './routes/posts/$slug'
+import { Route as TutoringAdminRouteImport } from './routes/tutoring_.admin'
 import { Route as ApiTutoringBookingsRouteImport } from './routes/api/tutoring/bookings'
 import { Route as ApiTutoringOverviewRouteImport } from './routes/api/tutoring/overview'
+import { Route as ApiTutoringAdminBookingsRouteImport } from './routes/api/tutoring/admin/bookings'
+import { Route as ApiTutoringAdminNotificationsRouteImport } from './routes/api/tutoring/admin/notifications'
+import { Route as ApiTutoringAdminSessionRouteImport } from './routes/api/tutoring/admin/session'
 import { Route as ApiTutoringLabsCardIdRouteImport } from './routes/api/tutoring/labs/$cardId'
 import { Route as ApiTutoringNotesNoteIndexRouteImport } from './routes/api/tutoring/notes/$noteIndex'
+import { Route as ApiTutoringAdminBookingsBookingCodeRouteImport } from './routes/api/tutoring/admin/bookings.$bookingCode'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -38,6 +43,11 @@ const PostsSlugRoute = PostsSlugRouteImport.update({
   path: '/posts/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TutoringAdminRoute = TutoringAdminRouteImport.update({
+  id: '/tutoring_/admin',
+  path: '/tutoring/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTutoringBookingsRoute = ApiTutoringBookingsRouteImport.update({
   id: '/api/tutoring/bookings',
   path: '/api/tutoring/bookings',
@@ -46,6 +56,23 @@ const ApiTutoringBookingsRoute = ApiTutoringBookingsRouteImport.update({
 const ApiTutoringOverviewRoute = ApiTutoringOverviewRouteImport.update({
   id: '/api/tutoring/overview',
   path: '/api/tutoring/overview',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTutoringAdminBookingsRoute =
+  ApiTutoringAdminBookingsRouteImport.update({
+    id: '/api/tutoring/admin/bookings',
+    path: '/api/tutoring/admin/bookings',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiTutoringAdminNotificationsRoute =
+  ApiTutoringAdminNotificationsRouteImport.update({
+    id: '/api/tutoring/admin/notifications',
+    path: '/api/tutoring/admin/notifications',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiTutoringAdminSessionRoute = ApiTutoringAdminSessionRouteImport.update({
+  id: '/api/tutoring/admin/session',
+  path: '/api/tutoring/admin/session',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTutoringLabsCardIdRoute = ApiTutoringLabsCardIdRouteImport.update({
@@ -59,37 +86,58 @@ const ApiTutoringNotesNoteIndexRoute =
     path: '/api/tutoring/notes/$noteIndex',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiTutoringAdminBookingsBookingCodeRoute =
+  ApiTutoringAdminBookingsBookingCodeRouteImport.update({
+    id: '/$bookingCode',
+    path: '/$bookingCode',
+    getParentRoute: () => ApiTutoringAdminBookingsRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/tutoring': typeof TutoringRoute
   '/posts/$slug': typeof PostsSlugRoute
+  '/tutoring/admin': typeof TutoringAdminRoute
   '/posts/': typeof PostsIndexRoute
   '/api/tutoring/bookings': typeof ApiTutoringBookingsRoute
   '/api/tutoring/overview': typeof ApiTutoringOverviewRoute
+  '/api/tutoring/admin/bookings': typeof ApiTutoringAdminBookingsRouteWithChildren
+  '/api/tutoring/admin/notifications': typeof ApiTutoringAdminNotificationsRoute
+  '/api/tutoring/admin/session': typeof ApiTutoringAdminSessionRoute
   '/api/tutoring/labs/$cardId': typeof ApiTutoringLabsCardIdRoute
   '/api/tutoring/notes/$noteIndex': typeof ApiTutoringNotesNoteIndexRoute
+  '/api/tutoring/admin/bookings/$bookingCode': typeof ApiTutoringAdminBookingsBookingCodeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/tutoring': typeof TutoringRoute
   '/posts/$slug': typeof PostsSlugRoute
+  '/tutoring/admin': typeof TutoringAdminRoute
   '/posts': typeof PostsIndexRoute
   '/api/tutoring/bookings': typeof ApiTutoringBookingsRoute
   '/api/tutoring/overview': typeof ApiTutoringOverviewRoute
+  '/api/tutoring/admin/bookings': typeof ApiTutoringAdminBookingsRouteWithChildren
+  '/api/tutoring/admin/notifications': typeof ApiTutoringAdminNotificationsRoute
+  '/api/tutoring/admin/session': typeof ApiTutoringAdminSessionRoute
   '/api/tutoring/labs/$cardId': typeof ApiTutoringLabsCardIdRoute
   '/api/tutoring/notes/$noteIndex': typeof ApiTutoringNotesNoteIndexRoute
+  '/api/tutoring/admin/bookings/$bookingCode': typeof ApiTutoringAdminBookingsBookingCodeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/tutoring': typeof TutoringRoute
   '/posts/$slug': typeof PostsSlugRoute
+  '/tutoring_/admin': typeof TutoringAdminRoute
   '/posts/': typeof PostsIndexRoute
   '/api/tutoring/bookings': typeof ApiTutoringBookingsRoute
   '/api/tutoring/overview': typeof ApiTutoringOverviewRoute
+  '/api/tutoring/admin/bookings': typeof ApiTutoringAdminBookingsRouteWithChildren
+  '/api/tutoring/admin/notifications': typeof ApiTutoringAdminNotificationsRoute
+  '/api/tutoring/admin/session': typeof ApiTutoringAdminSessionRoute
   '/api/tutoring/labs/$cardId': typeof ApiTutoringLabsCardIdRoute
   '/api/tutoring/notes/$noteIndex': typeof ApiTutoringNotesNoteIndexRoute
+  '/api/tutoring/admin/bookings/$bookingCode': typeof ApiTutoringAdminBookingsBookingCodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -97,40 +145,59 @@ export interface FileRouteTypes {
     | '/'
     | '/tutoring'
     | '/posts/$slug'
+    | '/tutoring/admin'
     | '/posts/'
     | '/api/tutoring/bookings'
     | '/api/tutoring/overview'
+    | '/api/tutoring/admin/bookings'
+    | '/api/tutoring/admin/notifications'
+    | '/api/tutoring/admin/session'
     | '/api/tutoring/labs/$cardId'
     | '/api/tutoring/notes/$noteIndex'
+    | '/api/tutoring/admin/bookings/$bookingCode'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/tutoring'
     | '/posts/$slug'
+    | '/tutoring/admin'
     | '/posts'
     | '/api/tutoring/bookings'
     | '/api/tutoring/overview'
+    | '/api/tutoring/admin/bookings'
+    | '/api/tutoring/admin/notifications'
+    | '/api/tutoring/admin/session'
     | '/api/tutoring/labs/$cardId'
     | '/api/tutoring/notes/$noteIndex'
+    | '/api/tutoring/admin/bookings/$bookingCode'
   id:
     | '__root__'
     | '/'
     | '/tutoring'
     | '/posts/$slug'
+    | '/tutoring_/admin'
     | '/posts/'
     | '/api/tutoring/bookings'
     | '/api/tutoring/overview'
+    | '/api/tutoring/admin/bookings'
+    | '/api/tutoring/admin/notifications'
+    | '/api/tutoring/admin/session'
     | '/api/tutoring/labs/$cardId'
     | '/api/tutoring/notes/$noteIndex'
+    | '/api/tutoring/admin/bookings/$bookingCode'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   TutoringRoute: typeof TutoringRoute
   PostsSlugRoute: typeof PostsSlugRoute
+  TutoringAdminRoute: typeof TutoringAdminRoute
   PostsIndexRoute: typeof PostsIndexRoute
   ApiTutoringBookingsRoute: typeof ApiTutoringBookingsRoute
   ApiTutoringOverviewRoute: typeof ApiTutoringOverviewRoute
+  ApiTutoringAdminBookingsRoute: typeof ApiTutoringAdminBookingsRouteWithChildren
+  ApiTutoringAdminNotificationsRoute: typeof ApiTutoringAdminNotificationsRoute
+  ApiTutoringAdminSessionRoute: typeof ApiTutoringAdminSessionRoute
   ApiTutoringLabsCardIdRoute: typeof ApiTutoringLabsCardIdRoute
   ApiTutoringNotesNoteIndexRoute: typeof ApiTutoringNotesNoteIndexRoute
 }
@@ -165,6 +232,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PostsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tutoring_/admin': {
+      id: '/tutoring_/admin'
+      path: '/tutoring/admin'
+      fullPath: '/tutoring/admin'
+      preLoaderRoute: typeof TutoringAdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/tutoring/bookings': {
       id: '/api/tutoring/bookings'
       path: '/api/tutoring/bookings'
@@ -177,6 +251,27 @@ declare module '@tanstack/react-router' {
       path: '/api/tutoring/overview'
       fullPath: '/api/tutoring/overview'
       preLoaderRoute: typeof ApiTutoringOverviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tutoring/admin/bookings': {
+      id: '/api/tutoring/admin/bookings'
+      path: '/api/tutoring/admin/bookings'
+      fullPath: '/api/tutoring/admin/bookings'
+      preLoaderRoute: typeof ApiTutoringAdminBookingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tutoring/admin/notifications': {
+      id: '/api/tutoring/admin/notifications'
+      path: '/api/tutoring/admin/notifications'
+      fullPath: '/api/tutoring/admin/notifications'
+      preLoaderRoute: typeof ApiTutoringAdminNotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tutoring/admin/session': {
+      id: '/api/tutoring/admin/session'
+      path: '/api/tutoring/admin/session'
+      fullPath: '/api/tutoring/admin/session'
+      preLoaderRoute: typeof ApiTutoringAdminSessionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/tutoring/labs/$cardId': {
@@ -193,16 +288,42 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTutoringNotesNoteIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/tutoring/admin/bookings/$bookingCode': {
+      id: '/api/tutoring/admin/bookings/$bookingCode'
+      path: '/$bookingCode'
+      fullPath: '/api/tutoring/admin/bookings/$bookingCode'
+      preLoaderRoute: typeof ApiTutoringAdminBookingsBookingCodeRouteImport
+      parentRoute: typeof ApiTutoringAdminBookingsRoute
+    }
   }
 }
+
+interface ApiTutoringAdminBookingsRouteChildren {
+  ApiTutoringAdminBookingsBookingCodeRoute: typeof ApiTutoringAdminBookingsBookingCodeRoute
+}
+
+const ApiTutoringAdminBookingsRouteChildren: ApiTutoringAdminBookingsRouteChildren =
+  {
+    ApiTutoringAdminBookingsBookingCodeRoute:
+      ApiTutoringAdminBookingsBookingCodeRoute,
+  }
+
+const ApiTutoringAdminBookingsRouteWithChildren =
+  ApiTutoringAdminBookingsRoute._addFileChildren(
+    ApiTutoringAdminBookingsRouteChildren,
+  )
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   TutoringRoute: TutoringRoute,
   PostsSlugRoute: PostsSlugRoute,
+  TutoringAdminRoute: TutoringAdminRoute,
   PostsIndexRoute: PostsIndexRoute,
   ApiTutoringBookingsRoute: ApiTutoringBookingsRoute,
   ApiTutoringOverviewRoute: ApiTutoringOverviewRoute,
+  ApiTutoringAdminBookingsRoute: ApiTutoringAdminBookingsRouteWithChildren,
+  ApiTutoringAdminNotificationsRoute: ApiTutoringAdminNotificationsRoute,
+  ApiTutoringAdminSessionRoute: ApiTutoringAdminSessionRoute,
   ApiTutoringLabsCardIdRoute: ApiTutoringLabsCardIdRoute,
   ApiTutoringNotesNoteIndexRoute: ApiTutoringNotesNoteIndexRoute,
 }

@@ -77,11 +77,17 @@ export const Route = createFileRoute("/api/tutoring/bookings")({
         }
 
         try {
-          const { createTutoringBooking } = await import(
-            "@/lib/tutoring-store.server"
+          const [{ createTutoringBookingWithRecord }, { scheduleBackgroundNotify }] =
+            await Promise.all([
+              import("@/lib/tutoring-store.server"),
+              import("@/lib/tutoring-notify.server"),
+            ]);
+          const { receipt, record } = await createTutoringBookingWithRecord(
+            parsed.data,
+            request,
           );
-          const booking = await createTutoringBooking(parsed.data, request);
-          return jsonResponse({ booking }, 201);
+          scheduleBackgroundNotify(record, request);
+          return jsonResponse({ booking: receipt }, 201);
         } catch (err) {
           console.error("[api/tutoring/bookings] POST failed:", err);
           return jsonResponse({ error: "提交预约失败，请稍后重试" }, 500);

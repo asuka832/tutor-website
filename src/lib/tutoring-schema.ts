@@ -142,3 +142,84 @@ export type TutoringOverview = {
   labs: Record<LabCardId, LabMetric>;
   dbSource: "neon" | "pglite" | "d1";
 };
+
+export const adminLoginSchema = z.object({
+  password: z.string().min(1, "请输入管理员口令").max(128),
+});
+
+export const adminUpdateBookingSchema = z
+  .object({
+    status: z.enum(BOOKING_STATUSES).optional(),
+    teacherNotes: z.string().max(1000, "老师备注请控制在 1000 字以内").optional(),
+  })
+  .refine(
+    (data) => data.status !== undefined || data.teacherNotes !== undefined,
+    { message: "至少需要更新状态或备注中的一项" },
+  );
+
+export type AdminUpdateBookingInput = z.infer<typeof adminUpdateBookingSchema>;
+
+export type AdminBookingRecord = {
+  id: number;
+  bookingCode: string;
+  role: BookingRole;
+  studentName: string;
+  grade: GradeOption;
+  subject: SubjectOption;
+  lessonMode: LessonModeOption;
+  preferredSlot: SlotOption;
+  contact: string;
+  note: string;
+  teacherNotes: string;
+  status: BookingStatus;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AdminBookingCounts = {
+  total: number;
+  pending: number;
+  confirmed: number;
+  completed: number;
+  cancelled: number;
+};
+
+export const NOTIFY_CHANNELS = ["ntfy", "webhook", "resend", "telegram"] as const;
+export type NotifyChannel = (typeof NOTIFY_CHANNELS)[number];
+
+export const notifySettingsSchema = z.object({
+  ntfyEnabled: z.boolean(),
+  ntfyServer: z.string().trim().max(200).default("https://ntfy.sh"),
+  ntfyTopic: z.string().trim().max(120).default(""),
+  webhookEnabled: z.boolean(),
+  webhookUrl: z.string().trim().max(500).default(""),
+  resendEnabled: z.boolean(),
+  resendApiKey: z.string().trim().max(200).default(""),
+  resendTo: z.string().trim().max(200).default(""),
+  resendFrom: z.string().trim().max(200).default("onboarding@resend.dev"),
+  telegramEnabled: z.boolean(),
+  telegramBotToken: z.string().trim().max(200).default(""),
+  telegramChatId: z.string().trim().max(100).default(""),
+});
+
+export type NotifySettings = z.infer<typeof notifySettingsSchema>;
+
+export type NotifyLogItem = {
+  id: number;
+  bookingCode: string;
+  channel: NotifyChannel;
+  status: "ok" | "error";
+  detail: string;
+  createdAt: string;
+};
+
+export type NotifyEnvHints = {
+  ntfy: boolean;
+  webhook: boolean;
+  resend: boolean;
+  telegram: boolean;
+};
+
+export const adminTestNotifySchema = z.object({
+  channel: z.enum(NOTIFY_CHANNELS).optional(),
+});

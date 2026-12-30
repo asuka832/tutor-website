@@ -24,8 +24,6 @@ export function BlogHome() {
         <div className="mt-7 space-y-4 text-[15.5px] leading-[1.85] text-[var(--fg-body)]">
           <p>{t.homeBio1}</p>
 
-          <p>{t.homeBio2}</p>
-
           <p>
             {t.homeBio3Prefix}
             {locale === "zh" ? " " : ""}

@@ -87,8 +87,7 @@ export const blogStrings = {
     toLight: "切换到浅色模式",
     langToggleLabel: "Switch to English",
     langButton: "EN",
-    homeBio1: "华中科技大学生物信息学在读。",
-    homeBio2: "关注计算生物学、代码与方法论，在这里零散记录技术笔记与日常思考。",
+    homeBio1: "华中科技大学生物信息学在读，偶尔在这里记点笔记和日常。",
     homeBio3Prefix: "课余也做高中数理化辅导，相关讲义与安排收在",
     homeBio3Link: "家教页",
     homeBio3Suffix: "。",
@@ -128,9 +127,8 @@ export const blogStrings = {
     toLight: "Switch to light mode",
     langToggleLabel: "切换为中文",
     langButton: "中",
-    homeBio1: "Bioinformatics undergraduate at HUST.",
-    homeBio2:
-      "Interested in computational biology, code, and clear thinking. Occasional notes and essays live here.",
+    homeBio1:
+      "Bioinformatics undergraduate at HUST. Occasional notes and thoughts live here.",
     homeBio3Prefix: "Outside study, I tutor high-school math, physics, and chemistry — see ",
     homeBio3Link: "Tutoring",
     homeBio3Suffix: ".",

@@ -4,6 +4,11 @@ import { Check, Copy, Mail, Moon, Sun } from "lucide-react";
 import { PlumBackground } from "@/components/blog/plum-background";
 import { MjSignatureLogo } from "@/components/blog/signature-logo";
 import { blogIdentity } from "@/lib/blog-content";
+import {
+  BlogLocaleProvider,
+  blogStrings,
+  useBlogLocale,
+} from "@/lib/blog-i18n";
 import { profile } from "@/lib/content";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +58,8 @@ export function BlogHeader({
 }) {
   const [progress, setProgress] = useState(0);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { locale, toggleLocale } = useBlogLocale();
+  const t = blogStrings[locale];
 
   useEffect(() => {
     if (!showReadingProgress) {
@@ -96,7 +103,7 @@ export function BlogHeader({
           <MjSignatureLogo />
         </Link>
 
-        <nav className="flex items-center gap-5 sm:gap-7" aria-label="主导航">
+        <nav className="flex items-center gap-4 sm:gap-6" aria-label="主导航">
           <Link
             to="/posts"
             className={cn(
@@ -106,7 +113,7 @@ export function BlogHeader({
                 : "text-[var(--fg-muted)] hover:text-[var(--fg-heading)]",
             )}
           >
-            文章
+            {t.navPosts}
           </Link>
 
           <Link
@@ -118,12 +125,12 @@ export function BlogHeader({
                 : "text-[var(--fg-muted)] hover:text-[var(--fg-heading)]",
             )}
           >
-            家教
+            {t.navTutoring}
           </Link>
 
           <a
             href={`mailto:${profile.email}`}
-            aria-label="发送邮件"
+            aria-label={t.mailLabel}
             title={profile.email}
             className="text-[var(--fg-muted)] transition-colors duration-150 hover:text-[var(--fg-heading)]"
           >
@@ -132,9 +139,19 @@ export function BlogHeader({
 
           <button
             type="button"
+            onClick={toggleLocale}
+            aria-label={t.langToggleLabel}
+            title={t.langToggleLabel}
+            className="inline-flex h-8 min-w-8 items-center justify-center rounded-md px-1.5 font-mono text-xs text-[var(--fg-muted)] transition-colors duration-150 hover:bg-[var(--bg-hover)] hover:text-[var(--fg-heading)]"
+          >
+            {t.langButton}
+          </button>
+
+          <button
+            type="button"
             onClick={onToggleTheme}
-            aria-label={theme === "dark" ? "切换到浅色模式" : "切换到深色模式"}
-            title={theme === "dark" ? "切换到浅色模式" : "切换到深色模式"}
+            aria-label={theme === "dark" ? t.toLight : t.toDark}
+            title={theme === "dark" ? t.toLight : t.toDark}
             className="inline-flex size-8 items-center justify-center rounded-md text-[var(--fg-muted)] transition-colors duration-150 hover:bg-[var(--bg-hover)] hover:text-[var(--fg-heading)]"
           >
             {theme === "dark" ? (
@@ -159,6 +176,8 @@ export function BlogHeader({
 
 export function BlogFooter() {
   const [copied, setCopied] = useState(false);
+  const { locale } = useBlogLocale();
+  const t = blogStrings[locale];
   const navigate = useNavigate();
   const tapCountRef = useRef(0);
   const tapTimerRef = useRef<number | null>(null);
@@ -207,7 +226,7 @@ export function BlogFooter() {
             ) : (
               <Copy className="size-3" strokeWidth={1.6} />
             )}
-            <span>{copied ? "已复制微信号" : `微信 ${profile.wechat}`}</span>
+            <span>{copied ? t.footerCopied : `${t.footerWechat} ${profile.wechat}`}</span>
           </button>
           <span aria-hidden className="opacity-30">
             ·
@@ -216,7 +235,7 @@ export function BlogFooter() {
             href={`mailto:${profile.email}`}
             className="transition-colors hover:text-[var(--fg-heading)]"
           >
-            邮箱
+            {t.footerEmail}
           </a>
           <span aria-hidden className="opacity-30">
             ·
@@ -225,7 +244,7 @@ export function BlogFooter() {
             to="/tutoring"
             className="transition-colors hover:text-[var(--fg-heading)]"
           >
-            家教
+            {t.footerTutoring}
           </Link>
         </div>
       </div>
@@ -243,18 +262,20 @@ export function BlogShell({
   const { theme, toggleTheme } = useBlogTheme();
 
   return (
-    <div
-      data-theme={theme}
-      className="blog-garden relative flex min-h-dvh flex-col"
-    >
-      <PlumBackground theme={theme} />
-      <BlogHeader
-        showReadingProgress={showReadingProgress}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-      />
-      <main className="relative z-10 flex-1">{children}</main>
-      <BlogFooter />
-    </div>
+    <BlogLocaleProvider>
+      <div
+        data-theme={theme}
+        className="blog-garden relative flex min-h-dvh flex-col"
+      >
+        <PlumBackground theme={theme} />
+        <BlogHeader
+          showReadingProgress={showReadingProgress}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+        />
+        <main className="relative z-10 flex-1">{children}</main>
+        <BlogFooter />
+      </div>
+    </BlogLocaleProvider>
   );
 }

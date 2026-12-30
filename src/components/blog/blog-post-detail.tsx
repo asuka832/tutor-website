@@ -1,6 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { type BlogPostBlock } from "@/lib/blog-content";
+import {
+  blogStrings,
+  formatCategory,
+  formatReadingTime,
+  useBlogLocale,
+} from "@/lib/blog-i18n";
 import { useBlogPosts } from "@/lib/use-blog-posts";
 
 function PostBlockRenderer({ block }: { block: BlogPostBlock }) {
@@ -76,6 +82,8 @@ function PostBlockRenderer({ block }: { block: BlogPostBlock }) {
 
 export function BlogPostDetail({ slug }: { slug: string }) {
   const { posts, loading } = useBlogPosts();
+  const { locale } = useBlogLocale();
+  const t = blogStrings[locale];
   const idx = posts.findIndex((p) => p.slug === slug);
   const post = idx >= 0 ? posts[idx] : undefined;
   const prev = idx > 0 ? posts[idx - 1] : null;
@@ -84,7 +92,7 @@ export function BlogPostDetail({ slug }: { slug: string }) {
   if (!post && loading) {
     return (
       <div className="mx-auto max-w-[680px] px-6 py-24 text-sm text-[var(--fg-muted)]">
-        正在加载文章…
+        {t.loadingPost}
       </div>
     );
   }
@@ -94,20 +102,20 @@ export function BlogPostDetail({ slug }: { slug: string }) {
       <div className="mx-auto max-w-[680px] px-6 py-24">
         <p className="font-mono text-xs text-[var(--fg-muted)]">404</p>
         <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--fg-heading)]">
-          找不到这篇文章
+          {t.postNotFoundTitle}
         </h1>
         <p className="mt-3 text-sm text-[var(--fg-muted)]">
-          没有找到路径为「{slug}」的文章，可能已更名或尚未发布。
+          {t.postNotFoundDesc(slug)}
         </p>
         <div className="mt-8 flex items-center gap-5 text-sm">
           <Link to="/posts" className="garden-link">
-            返回文章列表
+            {t.backToPosts}
           </Link>
           <Link
             to="/"
             className="text-[var(--fg-muted)] transition-colors hover:text-[var(--fg-heading)]"
           >
-            回首页
+            {t.backHome}
           </Link>
         </div>
       </div>
@@ -126,11 +134,11 @@ export function BlogPostDetail({ slug }: { slug: string }) {
           <span aria-hidden className="opacity-35">
             ·
           </span>
-          <span>{post.readingTime}</span>
+          <span>{formatReadingTime(post.readingTime, locale)}</span>
           <span aria-hidden className="opacity-35">
             ·
           </span>
-          <span>{post.category}</span>
+          <span>{formatCategory(post.category, locale)}</span>
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
@@ -166,7 +174,7 @@ export function BlogPostDetail({ slug }: { slug: string }) {
             hash={post.relatedTutoring.hash}
             className="garden-link inline-flex shrink-0 items-center gap-1 self-start text-xs sm:self-auto"
           >
-            <span>查看</span>
+            <span>{t.viewLink}</span>
             <ArrowUpRight className="size-3.5" />
           </Link>
         </div>
@@ -185,7 +193,7 @@ export function BlogPostDetail({ slug }: { slug: string }) {
             >
               <span className="inline-flex items-center gap-1 font-mono text-xs text-[var(--fg-muted)]">
                 <ArrowLeft className="size-3" />
-                <span>较新一篇</span>
+                <span>{t.newerPost}</span>
               </span>
               <p className="mt-1 text-sm text-[var(--fg-heading)] opacity-80 transition-opacity group-hover:opacity-100">
                 {prev.title}
@@ -202,7 +210,7 @@ export function BlogPostDetail({ slug }: { slug: string }) {
               className="group block py-1"
             >
               <span className="inline-flex items-center gap-1 font-mono text-xs text-[var(--fg-muted)]">
-                <span>较早一篇</span>
+                <span>{t.olderPost}</span>
                 <ArrowRight className="size-3" />
               </span>
               <p className="mt-1 text-sm text-[var(--fg-heading)] opacity-80 transition-opacity group-hover:opacity-100">

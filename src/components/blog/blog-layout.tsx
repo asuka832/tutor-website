@@ -1,20 +1,56 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
-import { ArrowUpRight, Check, Copy, Mail, Menu } from "lucide-react";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Check, Copy, Mail, Moon, Sun } from "lucide-react";
+import { PlumBackground } from "@/components/blog/plum-background";
+import { MjSignatureLogo } from "@/components/blog/signature-logo";
 import { blogIdentity } from "@/lib/blog-content";
 import { profile } from "@/lib/content";
 import { cn } from "@/lib/utils";
 
-export function BlogHeader({ showReadingProgress = false }: { showReadingProgress?: boolean }) {
-  const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+const THEME_STORAGE_KEY = "major_blog_theme";
+
+function useBlogTheme() {
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved === "dark" || saved === "light") {
+        setTheme(saved);
+        return;
+      }
+    } catch {
+      /* ignore storage errors */
+    }
+    if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
+      setTheme("dark");
+    }
+  }, []);
+
+  function toggleTheme() {
+    setTheme((prev) => {
+      const next = prev === "dark" ? "light" : "dark";
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, next);
+      } catch {
+        /* ignore storage errors */
+      }
+      return next;
+    });
+  }
+
+  return { theme, toggleTheme };
+}
+
+export function BlogHeader({
+  showReadingProgress = false,
+  theme,
+  onToggleTheme,
+}: {
+  showReadingProgress?: boolean;
+  theme: "light" | "dark";
+  onToggleTheme: () => void;
+}) {
   const [progress, setProgress] = useState(0);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
@@ -46,172 +82,74 @@ export function BlogHeader({ showReadingProgress = false }: { showReadingProgres
     };
   }, [showReadingProgress]);
 
-  async function copyWechat() {
-    try {
-      await navigator.clipboard.writeText(profile.wechat);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      /* ignore clipboard error */
-    }
-  }
-
-  const isHome = pathname === "/";
   const isPosts = pathname.startsWith("/posts");
   const isTutoring = pathname.startsWith("/tutoring");
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line/80 bg-paper/88 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-[74rem] items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
+    <header className="sticky top-0 z-30 bg-[var(--bg-canvas)]/80 backdrop-blur-md">
+      <div className="mx-auto flex h-20 max-w-[72rem] items-center justify-between px-6 sm:px-10">
         <Link
           to="/"
-          className="group inline-flex items-baseline gap-2.5 text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay/40"
+          aria-label="Major · 回到首页"
+          className="inline-flex items-center py-1 opacity-85 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--fg-heading)]/40"
         >
-          <span className="mb-0.5 inline-block size-2 rounded-full bg-asuka" aria-hidden />
-          <span className="font-display text-sm font-medium tracking-[0.22em] text-ink">
-            {blogIdentity.handle.toUpperCase()}
-          </span>
+          <MjSignatureLogo />
         </Link>
 
-        {/* Desktop navigation */}
-        <nav className="hidden items-center gap-8 md:flex" aria-label="博客主导航">
-          <Link
-            to="/"
-            className={cn(
-              "relative py-1.5 text-sm transition-colors duration-200",
-              isHome ? "font-medium text-ink" : "text-stone hover:text-ink",
-            )}
-          >
-            首页
-            {isHome ? (
-              <span className="absolute inset-x-0 bottom-0 h-[1.5px] bg-asuka" aria-hidden />
-            ) : null}
-          </Link>
-
+        <nav className="flex items-center gap-5 sm:gap-7" aria-label="主导航">
           <Link
             to="/posts"
             className={cn(
-              "relative py-1.5 text-sm transition-colors duration-200",
-              isPosts ? "font-medium text-ink" : "text-stone hover:text-ink",
+              "text-sm transition-colors duration-150",
+              isPosts
+                ? "font-medium text-[var(--fg-heading)]"
+                : "text-[var(--fg-muted)] hover:text-[var(--fg-heading)]",
             )}
           >
             文章
-            {isPosts ? (
-              <span className="absolute inset-x-0 bottom-0 h-[1.5px] bg-asuka" aria-hidden />
-            ) : null}
           </Link>
-        </nav>
 
-        <div className="flex items-center gap-2.5">
-          {/* Independent top-bar Tutoring entry visible on both mobile and desktop */}
           <Link
             to="/tutoring"
             className={cn(
-              "inline-flex h-9 items-center gap-1.5 border px-3.5 text-xs tracking-[0.14em] transition-colors duration-200 sm:px-4",
+              "text-sm transition-colors duration-150",
               isTutoring
-                ? "border-ink bg-ink text-paper"
-                : "border-ink bg-transparent text-ink hover:bg-ink hover:text-paper",
+                ? "font-medium text-[var(--fg-heading)]"
+                : "text-[var(--fg-muted)] hover:text-[var(--fg-heading)]",
             )}
           >
-            <span>家教</span>
-            <ArrowUpRight className="size-3.5 text-asuka" />
+            家教
           </Link>
 
-          <Sheet open={open} onOpenChange={setOpen}>
-            <SheetTrigger asChild>
-              <button
-                type="button"
-                className="inline-flex h-9 items-center gap-1.5 border border-line px-3 text-xs tracking-[0.14em] text-ink transition-colors hover:border-ink md:hidden"
-                aria-label="打开博客菜单"
-              >
-                <Menu className="size-4" />
-                <span>目录</span>
-              </button>
-            </SheetTrigger>
-            <SheetContent className="border-line bg-paper p-8">
-              <SheetTitle className="sr-only">博客导航</SheetTitle>
-              <SheetDescription className="sr-only">
-                Major 个人博客与高中数理化辅导页面导航
-              </SheetDescription>
-              <div className="mt-6 flex h-full flex-col justify-between">
-                <div>
-                  <p className="flex items-center gap-2 font-display text-xs tracking-[0.24em] text-dusk">
-                    <span className="size-1.5 rounded-full bg-asuka" aria-hidden />
-                    {blogIdentity.handle.toUpperCase()}
-                  </p>
+          <a
+            href={`mailto:${profile.email}`}
+            aria-label="发送邮件"
+            title={profile.email}
+            className="text-[var(--fg-muted)] transition-colors duration-150 hover:text-[var(--fg-heading)]"
+          >
+            <Mail className="size-[17px]" strokeWidth={1.6} />
+          </a>
 
-                  <nav className="mt-8 flex flex-col border-t border-line" aria-label="移动端导航">
-                    <Link
-                      to="/"
-                      onClick={() => setOpen(false)}
-                      className={cn(
-                        "flex items-baseline justify-between border-b border-line py-4 transition-colors",
-                        isHome ? "text-asuka-deep" : "text-ink hover:text-clay-dark",
-                      )}
-                    >
-                      <span className="font-serif text-lg">首页</span>
-                      <span className="font-display text-xs tracking-[0.18em] text-dusk">
-                        01 / HOME
-                      </span>
-                    </Link>
-
-                    <Link
-                      to="/posts"
-                      onClick={() => setOpen(false)}
-                      className={cn(
-                        "flex items-baseline justify-between border-b border-line py-4 transition-colors",
-                        isPosts ? "text-asuka-deep" : "text-ink hover:text-clay-dark",
-                      )}
-                    >
-                      <span className="font-serif text-lg">文章</span>
-                      <span className="font-display text-xs tracking-[0.18em] text-dusk">
-                        02 / POSTS
-                      </span>
-                    </Link>
-
-                    <Link
-                      to="/tutoring"
-                      onClick={() => setOpen(false)}
-                      className={cn(
-                        "flex items-baseline justify-between border-b border-line py-4 transition-colors",
-                        isTutoring ? "text-asuka-deep" : "text-ink hover:text-clay-dark",
-                      )}
-                    >
-                      <span className="font-serif text-lg">家教（数理化辅导）</span>
-                      <span className="font-display text-xs tracking-[0.18em] text-dusk">
-                        03 / TUTORING
-                      </span>
-                    </Link>
-                  </nav>
-                </div>
-
-                <div className="space-y-3 border-t border-line pt-6">
-                  <button
-                    type="button"
-                    onClick={copyWechat}
-                    className="flex h-11 w-full items-center justify-between border border-ink px-4 text-sm text-ink transition-colors hover:bg-ink hover:text-paper"
-                  >
-                    <span>微信 {profile.wechat}</span>
-                    {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-                  </button>
-                  <a
-                    href={`mailto:${profile.email}`}
-                    className="flex h-11 w-full items-center justify-between border border-line bg-card px-4 text-sm text-stone transition-colors hover:border-ink hover:text-ink"
-                  >
-                    <span className="truncate">{profile.email}</span>
-                    <Mail className="size-4 shrink-0" />
-                  </a>
-                </div>
-              </div>
-            </SheetContent>
-          </Sheet>
-        </div>
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={theme === "dark" ? "切换到浅色模式" : "切换到深色模式"}
+            title={theme === "dark" ? "切换到浅色模式" : "切换到深色模式"}
+            className="inline-flex size-8 items-center justify-center rounded-md text-[var(--fg-muted)] transition-colors duration-150 hover:bg-[var(--bg-hover)] hover:text-[var(--fg-heading)]"
+          >
+            {theme === "dark" ? (
+              <Sun className="size-[17px]" strokeWidth={1.6} />
+            ) : (
+              <Moon className="size-[17px]" strokeWidth={1.6} />
+            )}
+          </button>
+        </nav>
       </div>
 
       {showReadingProgress ? (
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] origin-left bg-asuka/80 transition-transform duration-150 ease-out"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-px origin-left bg-[var(--fg-heading)]/50 transition-transform duration-150 ease-out"
           style={{ transform: `scaleX(${progress})` }}
         />
       ) : null}
@@ -221,6 +159,22 @@ export function BlogHeader({ showReadingProgress = false }: { showReadingProgres
 
 export function BlogFooter() {
   const [copied, setCopied] = useState(false);
+  const navigate = useNavigate();
+  const tapCountRef = useRef(0);
+  const tapTimerRef = useRef<number | null>(null);
+
+  function handleSecretEntry() {
+    tapCountRef.current += 1;
+    if (tapTimerRef.current) window.clearTimeout(tapTimerRef.current);
+    if (tapCountRef.current >= 3) {
+      tapCountRef.current = 0;
+      void navigate({ to: "/write" });
+      return;
+    }
+    tapTimerRef.current = window.setTimeout(() => {
+      tapCountRef.current = 0;
+    }, 900);
+  }
 
   async function copyWechat() {
     try {
@@ -233,47 +187,46 @@ export function BlogFooter() {
   }
 
   return (
-    <footer className="border-t border-line bg-paper py-10">
-      <div className="mx-auto max-w-[74rem] px-5 sm:px-8 lg:px-12">
-        <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
-          <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <p className="font-display text-lg font-light tracking-[0.18em] text-ink">
-                {blogIdentity.handle.toUpperCase()}
-              </p>
-              <span className="border border-asuka/30 bg-asuka-soft/75 px-1.5 py-0.5 font-display text-[10px] tracking-[0.16em] text-asuka-deep">
-                UNIT-02
-              </span>
-            </div>
-            <p className="mt-1.5 text-xs text-stone">{blogIdentity.tagline}</p>
-          </div>
+    <footer className="relative z-10 py-10">
+      <div className="mx-auto flex max-w-[680px] flex-col items-start justify-between gap-3 px-6 text-xs text-[var(--fg-muted)] sm:flex-row sm:items-center">
+        <p
+          onClick={handleSecretEntry}
+          className="font-mono tracking-tight select-none"
+        >
+          2025–2026 © {blogIdentity.handle}
+        </p>
 
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs text-stone">
-            <Link to="/" className="transition-colors hover:text-ink">
-              首页
-            </Link>
-            <Link to="/posts" className="transition-colors hover:text-ink">
-              文章
-            </Link>
-            <Link to="/tutoring" className="font-medium text-ink transition-colors hover:text-asuka-deep">
-              家教
-            </Link>
-            <button
-              type="button"
-              onClick={copyWechat}
-              className="inline-flex items-center gap-1.5 border border-line-strong bg-card px-2.5 py-1 text-ink transition-colors hover:border-ink"
-            >
-              {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
-              <span>{copied ? "已复制" : `微信 ${profile.wechat}`}</span>
-            </button>
-            <a
-              href={`mailto:${profile.email}`}
-              className="inline-flex items-center gap-1 transition-colors hover:text-ink"
-            >
-              <Mail className="size-3.5" />
-              <span>邮箱</span>
-            </a>
-          </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button
+            type="button"
+            onClick={copyWechat}
+            className="inline-flex items-center gap-1 transition-colors hover:text-[var(--fg-heading)]"
+          >
+            {copied ? (
+              <Check className="size-3" strokeWidth={1.8} />
+            ) : (
+              <Copy className="size-3" strokeWidth={1.6} />
+            )}
+            <span>{copied ? "已复制微信号" : `微信 ${profile.wechat}`}</span>
+          </button>
+          <span aria-hidden className="opacity-30">
+            ·
+          </span>
+          <a
+            href={`mailto:${profile.email}`}
+            className="transition-colors hover:text-[var(--fg-heading)]"
+          >
+            邮箱
+          </a>
+          <span aria-hidden className="opacity-30">
+            ·
+          </span>
+          <Link
+            to="/tutoring"
+            className="transition-colors hover:text-[var(--fg-heading)]"
+          >
+            家教
+          </Link>
         </div>
       </div>
     </footer>
@@ -287,10 +240,20 @@ export function BlogShell({
   children: ReactNode;
   showReadingProgress?: boolean;
 }) {
+  const { theme, toggleTheme } = useBlogTheme();
+
   return (
-    <div className="flex min-h-dvh flex-col bg-paper text-ink">
-      <BlogHeader showReadingProgress={showReadingProgress} />
-      <main className="flex-1">{children}</main>
+    <div
+      data-theme={theme}
+      className="blog-garden relative flex min-h-dvh flex-col"
+    >
+      <PlumBackground theme={theme} />
+      <BlogHeader
+        showReadingProgress={showReadingProgress}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
+      <main className="relative z-10 flex-1">{children}</main>
       <BlogFooter />
     </div>
   );

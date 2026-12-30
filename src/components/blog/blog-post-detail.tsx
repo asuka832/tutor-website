@@ -1,17 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
-import { AsukaReaction } from "@/components/blog/asuka-reaction";
-import {
-  getAdjacentPosts,
-  getPostBySlug,
-  type BlogPostBlock,
-} from "@/lib/blog-content";
-import { cn } from "@/lib/utils";
+import { type BlogPostBlock } from "@/lib/blog-content";
+import { useBlogPosts } from "@/lib/use-blog-posts";
 
 function PostBlockRenderer({ block }: { block: BlogPostBlock }) {
   if (block.type === "heading") {
     return (
-      <h2 className="mt-10 mb-4 font-serif text-xl font-medium text-ink sm:text-[1.4rem]">
+      <h2 className="mt-10 mb-4 text-lg font-semibold tracking-tight text-[var(--fg-heading)] sm:text-xl">
         {block.text}
       </h2>
     );
@@ -19,16 +14,20 @@ function PostBlockRenderer({ block }: { block: BlogPostBlock }) {
 
   if (block.type === "paragraph") {
     return (
-      <p className="my-4 text-[15.5px] leading-[1.9] text-ink/90">{block.text}</p>
+      <p className="my-4 text-[15.5px] leading-[1.9] text-[var(--fg-body)]">
+        {block.text}
+      </p>
     );
   }
 
   if (block.type === "quote") {
     return (
-      <blockquote className="my-6 border-l-2 border-asuka/60 bg-kraft/45 px-5 py-4 font-serif text-base leading-[1.85] text-ink">
+      <blockquote className="my-6 border-l-2 border-[var(--border-strong)] pl-4 text-[15px] leading-[1.85] text-[var(--fg-heading)]/90 italic">
         <p>{block.text}</p>
         {block.cite ? (
-          <footer className="mt-2 font-sans text-xs text-dusk">—— {block.cite}</footer>
+          <footer className="mt-2 not-italic text-xs text-[var(--fg-muted)]">
+            —— {block.cite}
+          </footer>
         ) : null}
       </blockquote>
     );
@@ -36,9 +35,9 @@ function PostBlockRenderer({ block }: { block: BlogPostBlock }) {
 
   if (block.type === "list") {
     return (
-      <ul className="my-5 space-y-2.5 pl-5 text-[15px] leading-[1.85] text-ink/90">
+      <ul className="my-5 space-y-2 pl-5 text-[15px] leading-[1.85] text-[var(--fg-body)]">
         {block.items.map((item) => (
-          <li key={item} className="list-disc marker:text-clay">
+          <li key={item} className="list-disc marker:text-[var(--fg-subtle)]">
             {item}
           </li>
         ))}
@@ -47,39 +46,28 @@ function PostBlockRenderer({ block }: { block: BlogPostBlock }) {
   }
 
   if (block.type === "callout") {
-    const isAsuka = block.tone === "asuka";
     return (
-      <aside
-        className={cn(
-          "my-7 border px-5 py-4",
-          isAsuka
-            ? "border-asuka/35 bg-asuka-soft/45"
-            : "border-line bg-kraft/60",
-        )}
-      >
+      <aside className="my-7 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-4">
         {block.title ? (
-          <p
-            className={cn(
-              "font-serif text-sm font-medium",
-              isAsuka ? "text-asuka-deep" : "text-ink",
-            )}
-          >
+          <p className="text-sm font-medium text-[var(--fg-heading)]">
             {block.title}
           </p>
         ) : null}
-        <p className="mt-1.5 text-sm leading-[1.85] text-stone">{block.body}</p>
+        <p className="mt-1.5 text-sm leading-[1.85] text-[var(--fg-muted)]">
+          {block.body}
+        </p>
       </aside>
     );
   }
 
   return (
-    <div className="my-6 border border-line bg-kraft/75">
+    <div className="my-6 overflow-hidden rounded-md border border-[var(--border-hairline)] bg-[var(--code-bg)]">
       {block.language ? (
-        <div className="border-b border-line px-4 py-1.5 font-display text-[11px] tracking-[0.16em] text-dusk">
-          {block.language.toUpperCase()}
+        <div className="border-b border-[var(--border-hairline)] px-4 py-1.5 font-mono text-[11px] tracking-wider text-[var(--fg-muted)] uppercase">
+          {block.language}
         </div>
       ) : null}
-      <pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-ink sm:text-[13px]">
+      <pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-[var(--fg-heading)] sm:text-[13px]">
         <code>{block.content}</code>
       </pre>
     </div>
@@ -87,168 +75,152 @@ function PostBlockRenderer({ block }: { block: BlogPostBlock }) {
 }
 
 export function BlogPostDetail({ slug }: { slug: string }) {
-  const post = getPostBySlug(slug);
-  const { prev, next } = getAdjacentPosts(slug);
+  const { posts, loading } = useBlogPosts();
+  const idx = posts.findIndex((p) => p.slug === slug);
+  const post = idx >= 0 ? posts[idx] : undefined;
+  const prev = idx > 0 ? posts[idx - 1] : null;
+  const next = idx >= 0 && idx < posts.length - 1 ? posts[idx + 1] : null;
+
+  if (!post && loading) {
+    return (
+      <div className="mx-auto max-w-[680px] px-6 py-24 text-sm text-[var(--fg-muted)]">
+        正在加载文章…
+      </div>
+    );
+  }
 
   if (!post) {
     return (
-      <div className="py-16 sm:py-24">
-        <div className="mx-auto max-w-[46rem] px-5 sm:px-8">
-          <AsukaReaction
-            mood="notFound"
-            title="找不到这篇文章"
-            message={`没有找到编号为「${slug}」的文章，可能改过标题或者还没写出来。`}
-            actions={
-              <>
-                <Link
-                  to="/posts"
-                  className="inline-flex h-9 items-center border border-ink bg-ink px-4 text-xs tracking-[0.1em] text-paper transition-colors hover:border-clay-dark hover:bg-clay-dark"
-                >
-                  回到文章列表
-                </Link>
-                <Link
-                  to="/"
-                  className="inline-flex h-9 items-center border border-line-strong bg-paper px-4 text-xs tracking-[0.1em] text-ink transition-colors hover:border-ink"
-                >
-                  回首页
-                </Link>
-              </>
-            }
-          />
+      <div className="mx-auto max-w-[680px] px-6 py-24">
+        <p className="font-mono text-xs text-[var(--fg-muted)]">404</p>
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--fg-heading)]">
+          找不到这篇文章
+        </h1>
+        <p className="mt-3 text-sm text-[var(--fg-muted)]">
+          没有找到路径为「{slug}」的文章，可能已更名或尚未发布。
+        </p>
+        <div className="mt-8 flex items-center gap-5 text-sm">
+          <Link to="/posts" className="garden-link">
+            返回文章列表
+          </Link>
+          <Link
+            to="/"
+            className="text-[var(--fg-muted)] transition-colors hover:text-[var(--fg-heading)]"
+          >
+            回首页
+          </Link>
         </div>
       </div>
     );
   }
 
   return (
-    <article className="py-12 sm:py-16 lg:py-20">
-      <div className="mx-auto max-w-[46rem] px-5 sm:px-8">
-        <Link
-          to="/posts"
-          className="inline-flex items-center gap-1.5 text-xs tracking-[0.12em] text-stone transition-colors hover:text-ink"
-        >
-          <ArrowLeft className="size-3.5" />
-          <span>返回文章列表</span>
-        </Link>
+    <article className="mx-auto max-w-[680px] px-6 pt-12 pb-24 sm:pt-16">
+      <header className="border-b border-[var(--border-hairline)] pb-8">
+        <h1 className="text-2xl leading-[1.35] font-bold tracking-tight text-[var(--fg-heading)] sm:text-[2rem]">
+          {post.title}
+        </h1>
 
-        {/* Post Header */}
-        <header className="mt-7 border-b border-line pb-8">
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            <span className="border border-line bg-card px-2.5 py-0.5 text-ink">
-              {post.category}
-            </span>
-            <time
-              dateTime={post.date}
-              className="font-display tracking-[0.14em] text-dusk tabular-nums"
-            >
-              {post.date}
-            </time>
-            <span className="text-dusk">·</span>
-            <span className="text-stone">阅读约 {post.readingTime}</span>
-          </div>
-
-          <h1 className="mt-5 font-serif text-[1.75rem] leading-[1.4] font-medium text-ink sm:text-[2.25rem]">
-            {post.title}
-          </h1>
-
-          <div className="mt-5 flex flex-wrap gap-2">
-            {post.tags.map((tag) => (
-              <span
-                key={tag}
-                className="bg-kraft/70 px-2.5 py-0.5 text-xs text-stone"
-              >
-                # {tag}
-              </span>
-            ))}
-          </div>
-        </header>
-
-        {/* Body Blocks */}
-        <div className="pt-4">
-          {post.blocks.map((block, idx) => (
-            <PostBlockRenderer key={idx} block={block} />
-          ))}
+        <div className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-xs text-[var(--fg-muted)] tabular-nums">
+          <time dateTime={post.date}>{post.date}</time>
+          <span aria-hidden className="opacity-35">
+            ·
+          </span>
+          <span>{post.readingTime}</span>
+          <span aria-hidden className="opacity-35">
+            ·
+          </span>
+          <span>{post.category}</span>
         </div>
 
-        {/* Cross-link to Tutoring entry when relevant */}
-        {post.relatedTutoring ? (
-          <div className="mt-10 flex flex-col justify-between gap-4 border border-line bg-card px-5 py-4 sm:flex-row sm:items-center">
-            <div className="min-w-0">
-              <p className="font-serif text-base font-medium text-ink">
-                {post.relatedTutoring.label}
-              </p>
-              <p className="mt-0.5 text-xs text-stone">
-                {post.relatedTutoring.description}
-              </p>
-            </div>
-            <Link
-              to="/tutoring"
-              hash={post.relatedTutoring.hash}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 self-start border border-ink bg-ink px-4 text-xs tracking-[0.1em] text-paper transition-colors hover:border-clay-dark hover:bg-clay-dark sm:self-auto"
+        <div className="mt-4 flex flex-wrap gap-2">
+          {post.tags.map((tag) => (
+            <span
+              key={tag}
+              className="font-mono text-xs text-[var(--fg-subtle)]"
             >
-              <span>前往家教页</span>
-              <ArrowUpRight className="size-3.5" />
+              #{tag}
+            </span>
+          ))}
+        </div>
+      </header>
+
+      <div className="pt-4">
+        {post.blocks.map((block, idx) => (
+          <PostBlockRenderer key={idx} block={block} />
+        ))}
+      </div>
+
+      {post.relatedTutoring ? (
+        <div className="mt-10 flex flex-col justify-between gap-3 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-4 sm:flex-row sm:items-center">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-[var(--fg-heading)]">
+              {post.relatedTutoring.label}
+            </p>
+            <p className="mt-0.5 text-xs text-[var(--fg-muted)]">
+              {post.relatedTutoring.description}
+            </p>
+          </div>
+          <Link
+            to="/tutoring"
+            hash={post.relatedTutoring.hash}
+            className="garden-link inline-flex shrink-0 items-center gap-1 self-start text-xs sm:self-auto"
+          >
+            <span>查看</span>
+            <ArrowUpRight className="size-3.5" />
+          </Link>
+        </div>
+      ) : null}
+
+      <nav
+        aria-label="上下篇文章"
+        className="mt-12 grid gap-4 border-t border-[var(--border-hairline)] pt-8 sm:grid-cols-2"
+      >
+        <div>
+          {prev ? (
+            <Link
+              to="/posts/$slug"
+              params={{ slug: prev.slug }}
+              className="group block py-1"
+            >
+              <span className="inline-flex items-center gap-1 font-mono text-xs text-[var(--fg-muted)]">
+                <ArrowLeft className="size-3" />
+                <span>较新一篇</span>
+              </span>
+              <p className="mt-1 text-sm text-[var(--fg-heading)] opacity-80 transition-opacity group-hover:opacity-100">
+                {prev.title}
+              </p>
             </Link>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
 
-        {/* Prev / Next Navigation */}
-        <nav
-          aria-label="上下篇文章"
-          className="mt-12 grid gap-4 border-t border-line pt-8 sm:grid-cols-2"
+        <div className="sm:text-right">
+          {next ? (
+            <Link
+              to="/posts/$slug"
+              params={{ slug: next.slug }}
+              className="group block py-1"
+            >
+              <span className="inline-flex items-center gap-1 font-mono text-xs text-[var(--fg-muted)]">
+                <span>较早一篇</span>
+                <ArrowRight className="size-3" />
+              </span>
+              <p className="mt-1 text-sm text-[var(--fg-heading)] opacity-80 transition-opacity group-hover:opacity-100">
+                {next.title}
+              </p>
+            </Link>
+          ) : null}
+        </div>
+      </nav>
+
+      <div className="mt-8">
+        <Link
+          to="/posts"
+          className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--fg-muted)] transition-colors hover:text-[var(--fg-heading)]"
         >
-          <div>
-            {prev ? (
-              <Link
-                to="/posts/$slug"
-                params={{ slug: prev.slug }}
-                className="group block border border-line bg-card p-4 transition-colors hover:border-ink"
-              >
-                <span className="inline-flex items-center gap-1 text-[11px] tracking-[0.14em] text-dusk">
-                  <ArrowLeft className="size-3" />
-                  <span>较新一篇</span>
-                </span>
-                <p className="mt-1.5 font-serif text-sm font-medium text-ink group-hover:text-asuka-deep">
-                  {prev.title}
-                </p>
-              </Link>
-            ) : (
-              <Link
-                to="/posts"
-                className="inline-flex h-full items-center gap-1.5 border border-line/70 px-4 py-3 text-xs text-stone transition-colors hover:border-ink hover:text-ink"
-              >
-                <ArrowLeft className="size-3.5" />
-                <span>返回文章目录</span>
-              </Link>
-            )}
-          </div>
-
-          <div>
-            {next ? (
-              <Link
-                to="/posts/$slug"
-                params={{ slug: next.slug }}
-                className="group block border border-line bg-card p-4 text-left transition-colors hover:border-ink sm:text-right"
-              >
-                <span className="inline-flex items-center gap-1 text-[11px] tracking-[0.14em] text-dusk">
-                  <span>较早一篇</span>
-                  <ArrowRight className="size-3" />
-                </span>
-                <p className="mt-1.5 font-serif text-sm font-medium text-ink group-hover:text-asuka-deep">
-                  {next.title}
-                </p>
-              </Link>
-            ) : (
-              <Link
-                to="/tutoring"
-                className="flex h-full items-center justify-between border border-line/70 px-4 py-3 text-xs text-stone transition-colors hover:border-ink hover:text-ink"
-              >
-                <span>去看看高中数理化家教</span>
-                <ArrowUpRight className="size-3.5 text-asuka" />
-              </Link>
-            )}
-          </div>
-        </nav>
+          <span aria-hidden>&gt;</span>
+          <span>cd ..</span>
+        </Link>
       </div>
     </article>
   );

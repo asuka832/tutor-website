@@ -1,10 +1,9 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import { AuthProvider } from "@/lib/auth/provider";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
-import { AsukaCursorControl } from "@/components/site/asuka-cursor-control";
 import appCss from "../styles.css?url";
 
-const APP_NAME = "Major — 个人博客";
+const APP_NAME = "Major";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -14,10 +13,9 @@ export const Route = createRootRoute({
       { title: APP_NAME },
       {
         name: "description",
-        content:
-          "华中科技大学 24 级生物信息学基地班 Major 的个人博客，记录代码、讲题笔记与日常，并提供高中数学、物理、化学辅导独立入口。",
+        content: "Major 的个人数字花园：生信与代码、讲题笔记与日常随笔。",
       },
-      { name: "theme-color", content: "#F6F2EC" },
+      { name: "theme-color", content: "#ffffff" },
     ],
     links: [
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
@@ -25,7 +23,7 @@ export const Route = createRootRoute({
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Cardo:ital,wght@0,400;1,400&family=Jost:wght@300;400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,600;0,6..72,700;1,6..72,500;1,6..72,700&family=Noto+Sans+SC:wght@300;400;500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,600;0,6..72,700;1,6..72,500;1,6..72,700&family=Noto+Sans+SC:wght@300;400;500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap",
       },
       { rel: "stylesheet", href: appCss },
       { rel: "manifest", href: "/__grok/manifest.webmanifest" },
@@ -37,11 +35,10 @@ export const Route = createRootRoute({
       <head>
         <HeadContent />
       </head>
-      <body className="min-h-dvh bg-paper text-ink">
+      <body className="min-h-dvh bg-white text-neutral-900">
         <PreviewHostBridge />
         <AuthProvider>
           <Outlet />
-          <AsukaCursorControl />
         </AuthProvider>
         <Scripts />
       </body>

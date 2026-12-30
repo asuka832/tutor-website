@@ -380,39 +380,92 @@
   }
 }
 
-@media (hover: hover) and (pointer: fine) {
-  html[data-asuka-cursor="chibi"],
-  html[data-asuka-cursor="chibi"] body {
-    cursor: url("/cursors/chibi/default.png") 4 5, auto;
+/* ==========================================================================
+   Monochrome Digital Garden design system (scoped to .blog-garden)
+   Inspired by antfu.me — crisp light/dark monochrome with hairline borders
+   ========================================================================== */
+.blog-garden {
+  --bg-canvas: #ffffff;
+  --bg-surface: #fafafa;
+  --bg-hover: rgba(0, 0, 0, 0.035);
+  --fg-heading: #0a0a0a;
+  --fg-body: #3f3f46;
+  --fg-muted: #71717a;
+  --fg-subtle: #a1a1aa;
+  --border-hairline: rgba(0, 0, 0, 0.08);
+  --border-strong: rgba(0, 0, 0, 0.18);
+  --code-bg: #f4f4f5;
+  --year-stroke: rgba(0, 0, 0, 0.09);
+
+  background-color: var(--bg-canvas);
+  color: var(--fg-body);
+  font-family: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+.blog-garden[data-theme="dark"] {
+  --bg-canvas: #050505;
+  --bg-surface: #0d0d0d;
+  --bg-hover: rgba(255, 255, 255, 0.045);
+  --fg-heading: #f5f5f5;
+  --fg-body: #b5b5b5;
+  --fg-muted: #787878;
+  --fg-subtle: #525252;
+  --border-hairline: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --code-bg: #111111;
+  --year-stroke: rgba(255, 255, 255, 0.09);
+}
+
+.blog-garden ::selection {
+  background: var(--fg-heading);
+  color: var(--bg-canvas);
+}
+
+.garden-year-watermark {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--year-stroke);
+  user-select: none;
+  pointer-events: none;
+}
+
+.garden-link {
+  color: var(--fg-heading);
+  border-bottom: 1px solid var(--border-strong);
+  transition: border-color 180ms ease, opacity 180ms ease;
+}
+
+.garden-link:hover {
+  border-bottom-color: var(--fg-heading);
+}
+
+/* Handwritten "mj" SVG signature stroke-draw animation */
+.mj-sig-main {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: mj-draw 1.15s cubic-bezier(0.32, 0.08, 0.24, 1) 0.08s forwards;
+}
+
+.mj-sig-dot {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: mj-draw 0.24s cubic-bezier(0.22, 1, 0.36, 1) 1.16s forwards;
+}
+
+@keyframes mj-draw {
+  from {
+    stroke-dashoffset: 1;
   }
-  html[data-asuka-cursor="chibi"] a[href],
-  html[data-asuka-cursor="chibi"] button:not(:disabled),
-  html[data-asuka-cursor="chibi"] [role="button"]:not(:disabled),
-  html[data-asuka-cursor="chibi"] [role="tab"],
-  html[data-asuka-cursor="chibi"] summary,
-  html[data-asuka-cursor="chibi"] label[for],
-  html[data-asuka-cursor="chibi"] [data-cursor="pointer"] {
-    cursor: url("/cursors/chibi/pointer.png") 11 15, pointer;
+  to {
+    stroke-dashoffset: 0;
   }
-  html[data-asuka-cursor="chibi"] input:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="radio"]):not(:disabled),
-  html[data-asuka-cursor="chibi"] textarea:not(:disabled),
-  html[data-asuka-cursor="chibi"] [contenteditable="true"],
-  html[data-asuka-cursor="chibi"] [data-cursor="text"] {
-    cursor: url("/cursors/chibi/text.png") 24 24, text;
-  }
-  html[data-asuka-cursor="chibi"] [aria-busy="true"],
-  html[data-asuka-cursor="chibi"] [data-cursor="wait"] {
-    cursor: url("/cursors/chibi/wait.png") 24 24, wait;
-  }
-  html[data-asuka-cursor="chibi"] :disabled,
-  html[data-asuka-cursor="chibi"] [aria-disabled="true"],
-  html[data-asuka-cursor="chibi"] [data-cursor="not-allowed"] {
-    cursor: url("/cursors/chibi/not-allowed.png") 24 24, not-allowed;
-  }
-  html[data-asuka-cursor="chibi"] [data-cursor="click"],
-  html[data-asuka-cursor="chibi"][data-asuka-clicking="true"],
-  html[data-asuka-cursor="chibi"][data-asuka-clicking="true"] * {
-    cursor: url("/cursors/chibi/click.png") 12 13, pointer !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mj-sig-main,
+  .mj-sig-dot {
+    stroke-dashoffset: 0;
+    animation: none;
   }
 }
 

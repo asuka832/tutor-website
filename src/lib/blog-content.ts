@@ -1,11 +1,11 @@
-export type BlogCategory = "讲题笔记" | "生信与代码" | "生活随笔" | "ACG / 明日香";
+export type BlogCategory = "讲题笔记" | "生信与代码" | "生活随笔";
 
 export type BlogPostBlock =
   | { type: "heading"; text: string }
   | { type: "paragraph"; text: string }
   | { type: "quote"; text: string; cite?: string }
   | { type: "list"; items: string[] }
-  | { type: "callout"; tone?: "clay" | "asuka"; title?: string; body: string }
+  | { type: "callout"; title?: string; body: string }
   | { type: "code"; language?: string; content: string };
 
 export type BlogPost = {
@@ -32,115 +32,51 @@ export const BLOG_CATEGORIES: readonly ("全部" | BlogCategory)[] = [
   "讲题笔记",
   "生信与代码",
   "生活随笔",
-  "ACG / 明日香",
 ] as const;
 
 export const blogIdentity = {
   handle: "Major",
   name: "Major",
-  nameEn: "MAJOR",
   tagline: "写代码、讲题目、记日常。",
-  eyebrow: "WUHAN · FUQUAN",
-  heroTitle: "你好，我是 Major",
-  heroSubtitle: "华科生信在读，课余带高中数理化，重度明日香党。",
+  location: "武汉 · 华中科技大学",
 } as const;
-
-export type FeaturedEntry = {
-  index: string;
-  badge: string;
-  title: string;
-  summary: string;
-  to: "/tutoring" | "/posts";
-  hash?: string;
-  featured?: boolean;
-};
-
-export const featuredEntries: readonly FeaturedEntry[] = [
-  {
-    index: "01",
-    badge: "/tutoring",
-    title: "高中数理化家教",
-    summary: "一对一 / 小班 · 武汉·福泉·线上",
-    to: "/tutoring",
-    featured: true,
-  },
-  {
-    index: "02",
-    badge: "4 份试读",
-    title: "公开讲义",
-    summary: "函数、牛顿定律、氧化还原与导数提纲",
-    to: "/tutoring",
-    hash: "notes",
-  },
-  {
-    index: "03",
-    badge: "6 篇文章",
-    title: "讲题与生信笔记",
-    summary: "物理模型、有机搭积木与日常随笔",
-    to: "/posts",
-  },
-] as const;
-
-/**
- * Asuka sticker paths under `public/images/asuka/`.
- */
-export const ASUKA_STICKER_SLOTS: Record<
-  "idle" | "loading" | "error" | "notFound" | "empty",
-  string | undefined
-> = {
-  idle: "/images/asuka/idle.webp",
-  loading: "/images/asuka/loading.webp",
-  error: "/images/asuka/error.webp",
-  notFound: "/images/asuka/not-found.webp",
-  empty: "/images/asuka/not-found.webp",
-};
 
 export const blogPosts: readonly BlogPost[] = [
   {
     slug: "building-my-personal-blog",
-    title: "把家教主页搬进个人博客：一个人的小站应该长什么样",
+    title: "一个人的小站应该长什么样",
     date: "2026-11-24",
     year: "2026",
     monthDay: "11.24",
     category: "生活随笔",
-    tags: ["建站记录", "明日香", "家教入口"],
-    readingTime: "4 分钟",
-    summary: "把家教单页收进 /tutoring，首页留给自己想写的东西和明日香。",
+    tags: ["建站记录", "数字花园"],
+    readingTime: "3 分钟",
+    summary: "把多余的装饰拿掉，只留文字、代码和几条安静的索引。",
     featured: true,
-    relatedTutoring: {
-      label: "前往高中数理化家教页",
-      description: "包含背景成绩、三科思路、4 份公开讲义与试听联系。",
-    },
     blocks: [
       {
         type: "paragraph",
-        text: "最开始做这个站，只是想给家长和同学发一个比 PDF 更好点开的链接：上面有高考成绩、带课方式、几份讲义和微信电话。写着写着突然发现，一个站只用来放名片有点可惜。",
+        text: "最开始做这个站，只是想给家长和同学发一个比 PDF 更好点开的链接：上面有学习背景、讲题思路和公开讲义。写着写着突然发现，一个站只用来放名片有点可惜。",
       },
       {
         type: "paragraph",
-        text: "平时我也会写生信脚本、记下讲题时突然想通的小模型，还会重温 EVA。干脆把首页留给自己的「小客厅」，把家教完整安放在 /tutoring/ 作为独立入口。",
+        text: "平时我也会写生信脚本、记下讲题时突然想通的小模型，或者随手记录一些思考。干脆把首页留给自己的数字花园，把数理化辅导安放在 /tutoring 作为一个安静的独立入口。",
       },
       {
         type: "heading",
-        text: "喜欢的小站元素",
+        text: "做减法之后留下来的东西",
       },
       {
         type: "list",
         items: [
-          "首页有人味：不只是履历，也有自己真正喜欢和折腾的东西。",
-          "文章索引克制：按年份收起，日期加标题一行扫完，顶栏保留清晰入口。",
-          "角色状态表情：平常、加载、裂图和 404 都让明日香接住，再配上同情绪的颜文字。",
+          "克制的黑白灰配色与深浅模式切换，长时间阅读不刺眼。",
+          "按年份归档的文章列表，日期加标题一行扫完，没有多余卡片噪音。",
+          "专注文字与代码块本身，把排版节奏和留白留给内容。",
         ],
       },
       {
-        type: "callout",
-        tone: "asuka",
-        title: "明日香贴纸预留位",
-        body: "后面用 AI 生图画好同画风的 Q 版明日香之后，可以直接把 PNG 接进来；就算某张图偶然没拉出来，颜文字 ٩(๑`^´๑)۶ 也会稳稳留在一旁。",
-      },
-      {
         type: "paragraph",
-        text: "家长或同学如果是来看辅导安排的，点右上角的「家教」就行；路过逛逛的朋友，欢迎往下翻文章。",
+        text: "如果你是路过逛逛的朋友，欢迎往下翻文章；如果是来看辅导安排的，点顶部导航里的「家教」就行。",
       },
     ],
   },
@@ -190,7 +126,6 @@ export const blogPosts: readonly BlogPost[] = [
       },
       {
         type: "callout",
-        tone: "clay",
         title: "实际带课的体会",
         body: "去年带福泉中学的一位同学时，他最初物理十几分，看见板块模型就发怵。我们前后花了好几节课只画图、标相对运动方向，不急着算总位移。等到他自己能说出「这里共速之后谁拖着谁走」，联考成绩直接跨进全班前 15。",
       },
@@ -274,35 +209,6 @@ export const blogPosts: readonly BlogPost[] = [
       {
         type: "paragraph",
         text: "写给正在读高中的同学：不用纠结现在学导数、受力或化学守恒以后用不用的上——真正有用的往往不是某道题的答案，而是遇到一团乱麻的问题时，能自己拆成变量、约束和验证步骤的习惯。",
-      },
-    ],
-  },
-  {
-    slug: "why-i-love-asuka",
-    title: "为什么二十多年过去，我还是最喜欢明日香",
-    date: "2026-09-18",
-    year: "2026",
-    monthDay: "09.18",
-    category: "ACG / 明日香",
-    tags: ["EVA", "明日香", "随笔"],
-    readingTime: "3 分钟",
-    summary: "喜欢明日香，大概是因为她从来不肯体面地躺平。",
-    blocks: [
-      {
-        type: "paragraph",
-        text: "认识我的人大概早就注意到了：我的微信号开头就是 asuka，之前做网站或者起网名也总想留个「UNIT-02」的小记号。如果要在这么多作品里挑一个永远不会换掉的本命角色，答案一直都是惣流·明日香·兰格雷。",
-      },
-      {
-        type: "paragraph",
-        text: "很多人第一眼只记住她的强势、嘴硬和那句标志性的「あんたバカぁ？」，但我更喜欢她身上那种几乎有些笨拙的骄傲——明明害怕自己不再被需要，偏要把所有委屈咽回去，再咬着牙把二号机开到极限。",
-      },
-      {
-        type: "quote",
-        text: "她的锋芒不是天生毫无破绽，而是明知道自己会受伤、会害怕，依然拼尽全力站在光亮前面。",
-      },
-      {
-        type: "paragraph",
-        text: "所以这次搭个人博客，我才特别想把角色状态和颜文字也放进网页里：页面正常打开时她在，加载卡住时她在，连迷路撞上 404 时也有她替我说一句——别发呆了，回首页继续吧。",
       },
     ],
   },

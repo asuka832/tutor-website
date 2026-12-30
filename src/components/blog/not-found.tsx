@@ -1,38 +1,34 @@
 import { Link } from "@tanstack/react-router";
-import { AsukaReaction } from "@/components/blog/asuka-reaction";
 import { BlogShell } from "@/components/blog/blog-layout";
 
 export function BlogNotFoundComponent() {
   return (
     <BlogShell>
-      <div className="py-16 sm:py-24">
-        <div className="mx-auto max-w-[46rem] px-5 sm:px-8">
-          <AsukaReaction
-            mood="notFound"
-            title="404 · 页面没有找到"
-            actions={
-              <>
-                <Link
-                  to="/"
-                  className="inline-flex h-9 items-center border border-ink bg-ink px-4 text-xs tracking-[0.1em] text-paper transition-colors hover:border-clay-dark hover:bg-clay-dark"
-                >
-                  回到博客首页
-                </Link>
-                <Link
-                  to="/posts"
-                  className="inline-flex h-9 items-center border border-line-strong bg-paper px-4 text-xs tracking-[0.1em] text-ink transition-colors hover:border-ink"
-                >
-                  浏览文章列表
-                </Link>
-                <Link
-                  to="/tutoring"
-                  className="inline-flex h-9 items-center border border-line-strong bg-paper px-4 text-xs tracking-[0.1em] text-stone transition-colors hover:border-ink hover:text-ink"
-                >
-                  进入家教页
-                </Link>
-              </>
-            }
-          />
+      <div className="mx-auto max-w-[680px] px-6 py-24">
+        <p className="font-mono text-xs text-[var(--fg-muted)]">404</p>
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--fg-heading)]">
+          页面未找到
+        </h1>
+        <p className="mt-3 text-sm text-[var(--fg-muted)]">
+          这里没有对应的页面，可以返回首页或查看文章归档。
+        </p>
+
+        <div className="mt-8 flex flex-wrap items-center gap-5 text-sm">
+          <Link to="/" className="garden-link">
+            回到首页
+          </Link>
+          <Link
+            to="/posts"
+            className="text-[var(--fg-muted)] transition-colors hover:text-[var(--fg-heading)]"
+          >
+            文章归档
+          </Link>
+          <Link
+            to="/tutoring"
+            className="text-[var(--fg-muted)] transition-colors hover:text-[var(--fg-heading)]"
+          >
+            家教页面
+          </Link>
         </div>
       </div>
     </BlogShell>

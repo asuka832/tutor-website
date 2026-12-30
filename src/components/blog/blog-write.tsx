@@ -1,0 +1,693 @@
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { Link } from "@tanstack/react-router";
+import {
+  ArrowUpRight,
+  Check,
+  Eye,
+  FileUp,
+  Lock,
+  LogOut,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { type BlogCategory } from "@/lib/blog-content";
+import { parseMarkdownToBlocks } from "@/lib/blog-markdown";
+import { invalidateBlogPostsCache } from "@/lib/use-blog-posts";
+import { cn } from "@/lib/utils";
+
+type CustomPostItem = {
+  slug: string;
+  title: string;
+  date: string;
+  category: BlogCategory;
+  tags: string[];
+  summary: string;
+  markdown: string;
+  readingTime: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+const CATEGORIES: readonly BlogCategory[] = ["生活随笔", "讲题笔记", "生信与代码"];
+
+function todayString(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function BlogWritePage() {
+  const [authState, setAuthState] = useState<"checking" | "guest" | "authed">("checking");
+  const [password, setPassword] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+
+  const [tab, setTab] = useState<"compose" | "manage">("compose");
+  const [customPosts, setCustomPosts] = useState<CustomPostItem[]>([]);
+  const [loadingPosts, setLoadingPosts] = useState(false);
+
+  // Composer fields
+  const [editingSlug, setEditingSlug] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
+  const [category, setCategory] = useState<BlogCategory>("生活随笔");
+  const [tagsText, setTagsText] = useState("");
+  const [date, setDate] = useState(todayString);
+  const [markdown, setMarkdown] = useState("");
+  const [previewMode, setPreviewMode] = useState(false);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<{
+    type: "ok" | "error";
+    text: string;
+    slug?: string;
+  } | null>(null);
+
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  async function loadCustomPosts() {
+    setLoadingPosts(true);
+    try {
+      const res = await fetch("/api/blog/admin/posts", { cache: "no-store" });
+      if (res.status === 401) {
+        setAuthState("guest");
+        return;
+      }
+      if (res.ok) {
+        const data = (await res.json()) as { posts?: CustomPostItem[] };
+        setCustomPosts(data.posts ?? []);
+      }
+    } finally {
+      setLoadingPosts(false);
+    }
+  }
+
+  useEffect(() => {
+    fetch("/api/tutoring/admin/session", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : { authenticated: false }))
+      .then((data: { authenticated?: boolean }) => {
+        if (data.authenticated) {
+          setAuthState("authed");
+          void loadCustomPosts();
+        } else {
+          setAuthState("guest");
+        }
+      })
+      .catch(() => setAuthState("guest"));
+  }, []);
+
+  async function handleLogin(e: FormEvent) {
+    e.preventDefault();
+    if (!password.trim() || authBusy) return;
+    setAuthBusy(true);
+    setAuthError("");
+    try {
+      const res = await fetch("/api/tutoring/admin/session", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        authenticated?: boolean;
+        error?: string;
+      };
+      if (res.ok && data.authenticated) {
+        setPassword("");
+        setAuthState("authed");
+        void loadCustomPosts();
+      } else {
+        setAuthError(data.error ?? "口令不正确");
+      }
+    } catch {
+      setAuthError("网络异常，请重试");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleLogout() {
+    await fetch("/api/tutoring/admin/session", { method: "DELETE" }).catch(() => {});
+    setAuthState("guest");
+    setCustomPosts([]);
+  }
+
+  function resetComposer() {
+    setEditingSlug(null);
+    setTitle("");
+    setCategory("生活随笔");
+    setTagsText("");
+    setDate(todayString());
+    setMarkdown("");
+    setPreviewMode(false);
+    setStatusMessage(null);
+  }
+
+  function startEdit(post: CustomPostItem) {
+    setEditingSlug(post.slug);
+    setTitle(post.title);
+    setCategory(post.category);
+    setTagsText(post.tags.join(" "));
+    setDate(post.date);
+    setMarkdown(post.markdown);
+    setPreviewMode(false);
+    setStatusMessage(null);
+    setTab("compose");
+  }
+
+  function insertSnippet(snippet: string) {
+    const el = textareaRef.current;
+    if (!el) {
+      setMarkdown((prev) => (prev ? `${prev}\n\n${snippet}` : snippet));
+      return;
+    }
+    const start = el.selectionStart ?? markdown.length;
+    const end = el.selectionEnd ?? markdown.length;
+    const next = markdown.slice(0, start) + snippet + markdown.slice(end);
+    setMarkdown(next);
+    requestAnimationFrame(() => {
+      el.focus();
+      const pos = start + snippet.length;
+      el.setSelectionRange(pos, pos);
+    });
+  }
+
+  async function handleImportFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const trimmed = text.trim();
+      const lines = trimmed.split(/\r?\n/);
+      // If first line is `# Title`, lift it into the title input
+      if (!title.trim() && /^#\s+/.test(lines[0] ?? "")) {
+        setTitle(lines[0].replace(/^#\s+/, "").trim());
+        setMarkdown(lines.slice(1).join("\n").trim());
+      } else {
+        if (!title.trim()) {
+          setTitle(file.name.replace(/\.(md|markdown|txt)$/i, ""));
+        }
+        setMarkdown(trimmed);
+      }
+      setStatusMessage({ type: "ok", text: `已导入「${file.name}」` });
+    } catch {
+      setStatusMessage({ type: "error", text: "读取文件失败" });
+    } finally {
+      e.target.value = "";
+    }
+  }
+
+  async function handlePublish(e: FormEvent) {
+    e.preventDefault();
+    if (!title.trim() || !markdown.trim() || submitting) return;
+    setSubmitting(true);
+    setStatusMessage(null);
+
+    const tags = tagsText
+      .split(/[,，\s]+/)
+      .map((s) => s.replace(/^#/, "").trim())
+      .filter(Boolean);
+
+    try {
+      const res = await fetch("/api/blog/admin/posts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          slug: editingSlug ?? undefined,
+          title: title.trim(),
+          date,
+          category,
+          tags,
+          markdown: markdown.trim(),
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        post?: CustomPostItem;
+        error?: string;
+      };
+      if (res.status === 401) {
+        setAuthState("guest");
+        return;
+      }
+      if (!res.ok || !data.post) {
+        setStatusMessage({ type: "error", text: data.error ?? "发布失败，请重试" });
+        return;
+      }
+
+      invalidateBlogPostsCache();
+      await loadCustomPosts();
+      const savedSlug = data.post.slug;
+      const wasEditing = Boolean(editingSlug);
+      setEditingSlug(savedSlug);
+      setStatusMessage({
+        type: "ok",
+        text: wasEditing ? "已更新文章" : "发布成功",
+        slug: savedSlug,
+      });
+    } catch {
+      setStatusMessage({ type: "error", text: "网络异常，发布失败" });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleDelete(slug: string, postTitle: string) {
+    if (!window.confirm(`确定删除《${postTitle}》吗？`)) return;
+    const res = await fetch(`/api/blog/admin/posts/${encodeURIComponent(slug)}`, {
+      method: "DELETE",
+    });
+    if (res.status === 401) {
+      setAuthState("guest");
+      return;
+    }
+    if (res.ok) {
+      invalidateBlogPostsCache();
+      setCustomPosts((prev) => prev.filter((p) => p.slug !== slug));
+      if (editingSlug === slug) resetComposer();
+    }
+  }
+
+  if (authState === "checking") {
+    return (
+      <div className="mx-auto max-w-[680px] px-6 py-20 text-sm text-[var(--fg-muted)]">
+        正在检查登录状态…
+      </div>
+    );
+  }
+
+  if (authState === "guest") {
+    return (
+      <div className="mx-auto max-w-[420px] px-6 py-20 sm:py-28">
+        <div className="flex items-center gap-2 font-mono text-xs text-[var(--fg-muted)]">
+          <Lock className="size-3.5" />
+          <span>WRITER</span>
+        </div>
+        <h1 className="mt-3 text-2xl font-bold tracking-tight text-[var(--fg-heading)]">
+          写文章入口
+        </h1>
+        <p className="mt-2 text-sm text-[var(--fg-muted)]">
+          输入站长口令后即可在手机或电脑上直接发文章，登录态自动保持 7 天。
+        </p>
+
+        <form onSubmit={handleLogin} className="mt-7 space-y-4">
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="输入管理口令"
+            autoComplete="current-password"
+            className="w-full rounded-md border border-[var(--border-strong)] bg-transparent px-3.5 py-2.5 text-base text-[var(--fg-heading)] placeholder:text-[var(--fg-subtle)] focus:border-[var(--fg-heading)] focus:outline-none"
+          />
+
+          {authError ? (
+            <p className="text-xs text-red-500">{authError}</p>
+          ) : null}
+
+          <button
+            type="submit"
+            disabled={authBusy || !password.trim()}
+            className="w-full rounded-md bg-[var(--fg-heading)] py-2.5 text-sm font-medium text-[var(--bg-canvas)] transition-opacity hover:opacity-90 disabled:opacity-40"
+          >
+            {authBusy ? "验证中…" : "进入写作台"}
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  const previewBlocks = previewMode ? parseMarkdownToBlocks(markdown) : [];
+
+  return (
+    <div className="mx-auto max-w-[680px] px-5 pt-8 pb-24 sm:px-6 sm:pt-12">
+      {/* Top Bar */}
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
+        <div className="flex items-center gap-5">
+          <button
+            type="button"
+            onClick={() => setTab("compose")}
+            className={cn(
+              "text-sm transition-colors",
+              tab === "compose"
+                ? "font-semibold text-[var(--fg-heading)]"
+                : "text-[var(--fg-muted)] hover:text-[var(--fg-heading)]",
+            )}
+          >
+            {editingSlug ? "编辑文章" : "写新文章"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("manage")}
+            className={cn(
+              "inline-flex items-baseline gap-1 text-sm transition-colors",
+              tab === "manage"
+                ? "font-semibold text-[var(--fg-heading)]"
+                : "text-[var(--fg-muted)] hover:text-[var(--fg-heading)]",
+            )}
+          >
+            <span>已上传</span>
+            <sup className="font-mono text-[10px] opacity-65 tabular-nums">
+              {customPosts.length}
+            </sup>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {editingSlug ? (
+            <button
+              type="button"
+              onClick={resetComposer}
+              className="inline-flex items-center gap-1 text-xs text-[var(--fg-muted)] hover:text-[var(--fg-heading)]"
+            >
+              <Plus className="size-3.5" />
+              <span>新建</span>
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex items-center gap-1 text-xs text-[var(--fg-muted)] hover:text-[var(--fg-heading)]"
+          >
+            <LogOut className="size-3.5" />
+            <span>退出</span>
+          </button>
+        </div>
+      </div>
+
+      {tab === "compose" ? (
+        <form onSubmit={handlePublish} className="mt-6 space-y-5">
+          {/* Title */}
+          <div>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="文章标题…"
+              required
+              className="w-full border-b border-[var(--border-hairline)] bg-transparent pb-2.5 text-xl font-bold text-[var(--fg-heading)] placeholder:text-[var(--fg-subtle)] focus:border-[var(--fg-heading)] focus:outline-none sm:text-2xl"
+            />
+          </div>
+
+          {/* Category pills + Date + Import .md */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {CATEGORIES.map((cat) => {
+                const active = category === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCategory(cat)}
+                    className={cn(
+                      "rounded-md border px-2.5 py-1 text-xs transition-colors",
+                      active
+                        ? "border-[var(--fg-heading)] bg-[var(--fg-heading)] text-[var(--bg-canvas)]"
+                        : "border-[var(--border-hairline)] text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg-heading)]",
+                    )}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                aria-label="发布日期"
+                className="rounded-md border border-[var(--border-hairline)] bg-transparent px-2 py-1 font-mono text-xs text-[var(--fg-muted)] focus:border-[var(--fg-heading)] focus:text-[var(--fg-heading)] focus:outline-none"
+              />
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".md,.markdown,.txt,text/markdown,text/plain"
+                onChange={handleImportFile}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] px-2.5 py-1 text-xs text-[var(--fg-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--fg-heading)]"
+              >
+                <FileUp className="size-3.5" />
+                <span>导入 .md</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Optional tags */}
+          <div>
+            <input
+              type="text"
+              value={tagsText}
+              onChange={(e) => setTagsText(e.target.value)}
+              placeholder="标签（可选，空格或逗号分隔，如：笔记 Python）"
+              className="w-full border-b border-[var(--border-hairline)] bg-transparent py-1.5 text-sm text-[var(--fg-body)] placeholder:text-[var(--fg-subtle)] focus:border-[var(--fg-heading)] focus:outline-none"
+            />
+          </div>
+
+          {/* Quick-insert toolbar + Preview switch */}
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => insertSnippet("\n## 小标题\n")}
+                className="rounded border border-[var(--border-hairline)] px-2 py-1 font-mono text-[11px] text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg-heading)]"
+              >
+                ## 标题
+              </button>
+              <button
+                type="button"
+                onClick={() => insertSnippet("\n- ")}
+                className="rounded border border-[var(--border-hairline)] px-2 py-1 font-mono text-[11px] text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg-heading)]"
+              >
+                - 列表
+              </button>
+              <button
+                type="button"
+                onClick={() => insertSnippet("\n> ")}
+                className="rounded border border-[var(--border-hairline)] px-2 py-1 font-mono text-[11px] text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg-heading)]"
+              >
+                &gt; 引用
+              </button>
+              <button
+                type="button"
+                onClick={() => insertSnippet("\n```\n\n```\n")}
+                className="rounded border border-[var(--border-hairline)] px-2 py-1 font-mono text-[11px] text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg-heading)]"
+              >
+                代码块
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setPreviewMode((p) => !p)}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1 rounded border px-2.5 py-1 text-xs transition-colors",
+                previewMode
+                  ? "border-[var(--fg-heading)] text-[var(--fg-heading)]"
+                  : "border-[var(--border-hairline)] text-[var(--fg-muted)] hover:text-[var(--fg-heading)]",
+              )}
+            >
+              <Eye className="size-3.5" />
+              <span>{previewMode ? "返回编辑" : "预览"}</span>
+            </button>
+          </div>
+
+          {/* Body editor or preview */}
+          {previewMode ? (
+            <div className="min-h-[280px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
+              {previewBlocks.length > 0 ? (
+                previewBlocks.map((block, idx) => {
+                  if (block.type === "heading") {
+                    return (
+                      <h2
+                        key={idx}
+                        className="mt-5 mb-2 text-lg font-semibold text-[var(--fg-heading)] first:mt-0"
+                      >
+                        {block.text}
+                      </h2>
+                    );
+                  }
+                  if (block.type === "quote") {
+                    return (
+                      <blockquote
+                        key={idx}
+                        className="my-4 border-l-2 border-[var(--border-strong)] pl-3 text-sm text-[var(--fg-heading)]/90 italic"
+                      >
+                        {block.text}
+                      </blockquote>
+                    );
+                  }
+                  if (block.type === "list") {
+                    return (
+                      <ul key={idx} className="my-3 list-disc space-y-1 pl-5 text-sm">
+                        {block.items.map((item, j) => (
+                          <li key={j}>{item}</li>
+                        ))}
+                      </ul>
+                    );
+                  }
+                  if (block.type === "code") {
+                    return (
+                      <pre
+                        key={idx}
+                        className="my-4 overflow-x-auto rounded bg-[var(--code-bg)] p-3 font-mono text-xs text-[var(--fg-heading)]"
+                      >
+                        <code>{block.content}</code>
+                      </pre>
+                    );
+                  }
+                  if (block.type === "paragraph") {
+                    return (
+                      <p key={idx} className="my-3 text-[15px] leading-[1.85]">
+                        {block.text}
+                      </p>
+                    );
+                  }
+                  return null;
+                })
+              ) : (
+                <p className="text-sm text-[var(--fg-subtle)]">正文还是空的…</p>
+              )}
+            </div>
+          ) : (
+            <textarea
+              ref={textareaRef}
+              value={markdown}
+              onChange={(e) => setMarkdown(e.target.value)}
+              placeholder="直接写正文即可，支持普通分段，或用 ## 标题、- 列表、> 引用、``` 代码块…"
+              required
+              rows={12}
+              className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 text-[15.5px] leading-[1.85] text-[var(--fg-heading)] placeholder:text-[var(--fg-subtle)] focus:border-[var(--fg-heading)] focus:outline-none"
+            />
+          )}
+
+          {/* Feedback banner */}
+          {statusMessage ? (
+            <div
+              className={cn(
+                "flex items-center justify-between gap-3 rounded-md border px-4 py-2.5 text-sm",
+                statusMessage.type === "ok"
+                  ? "border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--fg-heading)]"
+                  : "border-red-500/40 bg-red-500/5 text-red-500",
+              )}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                {statusMessage.type === "ok" ? <Check className="size-4" /> : null}
+                <span>{statusMessage.text}</span>
+              </span>
+              {statusMessage.slug ? (
+                <Link
+                  to="/posts/$slug"
+                  params={{ slug: statusMessage.slug }}
+                  className="garden-link inline-flex items-center gap-0.5 text-xs"
+                >
+                  <span>查看文章</span>
+                  <ArrowUpRight className="size-3.5" />
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* Submit */}
+          <div className="flex items-center gap-3 pt-1">
+            <button
+              type="submit"
+              disabled={submitting || !title.trim() || !markdown.trim()}
+              className="flex-1 rounded-md bg-[var(--fg-heading)] py-3 text-sm font-medium text-[var(--bg-canvas)] transition-opacity hover:opacity-90 disabled:opacity-40 sm:flex-none sm:px-8"
+            >
+              {submitting
+                ? "保存中…"
+                : editingSlug
+                  ? "保存修改"
+                  : "发布文章"}
+            </button>
+
+            {editingSlug ? (
+              <button
+                type="button"
+                onClick={resetComposer}
+                className="rounded-md border border-[var(--border-hairline)] px-4 py-3 text-sm text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg-heading)]"
+              >
+                取消编辑
+              </button>
+            ) : null}
+          </div>
+        </form>
+      ) : (
+        /* Manage Uploaded Posts */
+        <div className="mt-6">
+          {loadingPosts ? (
+            <p className="py-12 text-center text-sm text-[var(--fg-muted)]">
+              加载中…
+            </p>
+          ) : customPosts.length === 0 ? (
+            <div className="py-14 text-center">
+              <p className="text-sm text-[var(--fg-muted)]">
+                还没有通过写作台上传的文章。
+              </p>
+              <button
+                type="button"
+                onClick={() => setTab("compose")}
+                className="garden-link mt-4 inline-block text-sm"
+              >
+                去写第一篇
+              </button>
+            </div>
+          ) : (
+            <ul className="divide-y divide-[var(--border-hairline)]">
+              {customPosts.map((post) => (
+                <li
+                  key={post.slug}
+                  className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-[15.5px] font-medium text-[var(--fg-heading)]">
+                      {post.title}
+                    </p>
+                    <p className="mt-0.5 font-mono text-xs text-[var(--fg-muted)]">
+                      {post.date} · {post.category} · {post.readingTime}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-3 text-xs">
+                    <Link
+                      to="/posts/$slug"
+                      params={{ slug: post.slug }}
+                      className="inline-flex items-center gap-0.5 text-[var(--fg-muted)] hover:text-[var(--fg-heading)]"
+                    >
+                      <span>查看</span>
+                      <ArrowUpRight className="size-3" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => startEdit(post)}
+                      className="inline-flex items-center gap-1 text-[var(--fg-muted)] hover:text-[var(--fg-heading)]"
+                    >
+                      <Pencil className="size-3" />
+                      <span>编辑</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(post.slug, post.title)}
+                      className="inline-flex items-center gap-1 text-[var(--fg-muted)] hover:text-red-500"
+                    >
+                      <Trash2 className="size-3" />
+                      <span>删除</span>
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

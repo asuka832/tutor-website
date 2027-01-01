@@ -4,7 +4,7 @@ import { ArrowUpRight, LayoutGrid, Share2 } from "lucide-react";
 import { BlogShell } from "@/components/blog/blog-layout";
 import { LinksGraph } from "@/components/blog/links-graph";
 import { blogStrings, useBlogLocale } from "@/lib/blog-i18n";
-import type { BlogLink } from "@/lib/blog-links";
+import { splitLinkName, type BlogLink } from "@/lib/blog-links";
 import { loadBlogLinks } from "@/lib/blog-loaders";
 
 export const Route = createFileRoute("/links")({
@@ -29,7 +29,7 @@ function formatHost(url: string): string {
 }
 
 function LinkCard({ link }: { link: BlogLink }) {
-  const initial = link.name.trim().slice(0, 1).toUpperCase() || "?";
+  const initial = splitLinkName(link.name)[0]?.toUpperCase() || "?";
 
   return (
     <a
@@ -56,7 +56,10 @@ function LinkCard({ link }: { link: BlogLink }) {
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-[15px] font-medium text-[var(--fg-heading)]">
+          <span
+            title={link.name}
+            className="truncate text-[15px] font-medium text-[var(--fg-heading)]"
+          >
             {link.name}
           </span>
           <ArrowUpRight className="size-3.5 shrink-0 text-[var(--fg-muted)] opacity-55 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" />
@@ -67,7 +70,7 @@ function LinkCard({ link }: { link: BlogLink }) {
         </p>
 
         {link.description ? (
-          <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-[var(--fg-body)]">
+          <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-[var(--fg-body)] [overflow-wrap:anywhere]">
             {link.description}
           </p>
         ) : null}
@@ -93,23 +96,24 @@ function LinksContent({ links }: { links: BlogLink[] }) {
 
   return (
     <div className="mx-auto max-w-[680px] px-6 pt-12 pb-20 sm:pt-16 sm:pb-24">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--fg-heading)] sm:text-3xl">
-            {t.linksTitle}
-          </h1>
-          <p className="mt-2 text-sm text-[var(--fg-muted)]">{t.linksSubtitle}</p>
-        </div>
+      <header className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2">
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--fg-heading)] sm:text-3xl">
+          {t.linksTitle}
+        </h1>
+        <p className="col-span-2 row-start-2 text-sm text-[var(--fg-muted)] sm:col-span-1">
+          {t.linksSubtitle}
+        </p>
 
         <div
           role="group"
           aria-label={locale === "zh" ? "切换友链视图" : "Switch links view"}
-          className="inline-flex items-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5 text-xs"
+          className="col-start-2 row-start-1 inline-flex items-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5 text-xs sm:row-span-2 sm:self-end"
         >
           <button
             type="button"
+            aria-pressed={view === "graph"}
             onClick={() => setView("graph")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 transition-colors ${
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-md px-2.5 py-1.5 transition-colors sm:min-h-7 ${
               view === "graph"
                 ? "bg-[var(--fg-heading)] text-[var(--bg-canvas)] font-medium"
                 : "text-[var(--fg-muted)] hover:text-[var(--fg-heading)]"
@@ -120,8 +124,9 @@ function LinksContent({ links }: { links: BlogLink[] }) {
           </button>
           <button
             type="button"
+            aria-pressed={view === "grid"}
             onClick={() => setView("grid")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 transition-colors ${
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-md px-2.5 py-1.5 transition-colors sm:min-h-7 ${
               view === "grid"
                 ? "bg-[var(--fg-heading)] text-[var(--bg-canvas)] font-medium"
                 : "text-[var(--fg-muted)] hover:text-[var(--fg-heading)]"
@@ -133,14 +138,14 @@ function LinksContent({ links }: { links: BlogLink[] }) {
         </div>
       </header>
 
-      <hr className="my-8 border-0 border-t border-[var(--border-hairline)]" />
+      <hr className="my-6 border-0 border-t border-[var(--border-hairline)] sm:my-8" />
 
       {view === "graph" ? (
         <LinksGraph links={links} locale={locale} />
       ) : links.length === 0 ? (
         <p className="py-10 text-sm text-[var(--fg-muted)]">{t.linksEmpty}</p>
       ) : (
-        <div className="grid gap-3.5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           {links.map((link) => (
             <LinkCard key={link.id} link={link} />
           ))}

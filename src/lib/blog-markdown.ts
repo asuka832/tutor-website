@@ -424,16 +424,17 @@ export type InlineContentToken =
   | { type: "link"; label: string; href: string; external: boolean };
 
 const INLINE_LINK_OR_URL_RE =
-  /\[([^\]\n]+)\]\(\s*(<[^>]+>|[^\s)]+)\s*\)|(https?:\/\/[^\s<>"'\]}，。；：！？、》」』】（）]+)/g;
+  /\[([^\]\n]+)\]\(\s*(<[^>]+>|[^\s)]+)\s*\)|((?:https?:\/\/|www\.)[^\s<>"'\]}，。；：！？、》」』】（）]+)/gi;
 
 function sanitizeInlineLinkUrl(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
   if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed;
+  const normalized = /^www\./i.test(trimmed) ? `https://${trimmed}` : trimmed;
   try {
-    const parsed = new URL(trimmed);
+    const parsed = new URL(normalized);
     if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-      return trimmed;
+      return normalized;
     }
   } catch {
     return null;
@@ -471,9 +472,11 @@ function splitPlainTextWithLinks(text: string): InlineContentToken[] {
     }
 
     const rawAutoUrl = match[3] ?? "";
+    const prevChar = start > 0 ? text[start - 1] : "";
     const stripped = rawAutoUrl.replace(/[.,;:!?)\]}>。，；：！？、》」』】）]+$/, "");
     const trailing = rawAutoUrl.slice(stripped.length);
-    const safe = sanitizeInlineLinkUrl(stripped);
+    const validBoundary = !prevChar || !/[a-zA-Z0-9._-]/.test(prevChar);
+    const safe = validBoundary ? sanitizeInlineLinkUrl(stripped) : null;
     if (safe) {
       out.push({
         type: "link",
@@ -495,7 +498,13 @@ function splitPlainTextWithLinks(text: string): InlineContentToken[] {
 }
 
 function splitTextWithCodeAndLinks(text: string): InlineContentToken[] {
-  if (!text.includes("`") && !text.includes("http") && !text.includes("](")) {
+  const lower = text.toLowerCase();
+  if (
+    !text.includes("`") &&
+    !lower.includes("http") &&
+    !lower.includes("www.") &&
+    !text.includes("](")
+  ) {
     return [{ type: "text", text }];
   }
 

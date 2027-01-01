@@ -13,14 +13,14 @@
 ## 内容维护
 
 - 博客文章统一保存在 Cloudflare D1 的 `blog_posts` 表。日常维护只需使用 `/write`，改标题不改变链接。删除后不会随重启或部署恢复。
-- 正文支持 Markdown 段落、标题、列表、引用和代码块。用 `> [!NOTE] 标题` 和下一行的 `> 正文` 添加提示框。摘要和文末家教入口可在编辑页修改。
+- 正文支持 Markdown 段落、标题、列表、引用、代码块与图片（`![图注](/media/blog/...)`）。在 `/write` 中可通过工具栏「图片」按钮、直接粘贴截图或拖拽图片上传至 Cloudflare R2（`major-blog-media`），文章页支持图注显示与点击放大查看。用 `> [!NOTE] 标题` 和下一行的 `> 正文` 添加提示框。摘要和文末家教入口可在编辑页修改。
 - 站点身份与文章类型位于 [`src/lib/blog-content.ts`](src/lib/blog-content.ts)。
 - 家教页面文案与数据结构集中在 [`src/lib/content.ts`](src/lib/content.ts)
 - 公开讲义位于 `public/resources/`
 
 ## 博客开发与发布
 
-- `npm run dev` 使用 Wrangler 本地 D1，首次启动建空表。生产数据不会自动复制到本地。
-- `npm run test:blog` 使用独立的临时 D1 测试编辑、排序与删除。
-- Pages 使用 [`wrangler.json`](wrangler.json) 中的 `DB` 绑定，站长口令由 Pages 密钥 `TUTORING_ADMIN_PASSWORD` 提供。仅在有新表结构变更时执行 `npx wrangler d1 migrations apply DB --remote --config wrangler.json`，迁移目录为 `d1/migrations`，不包含文章数据。
+- `npm run dev` 使用 Wrangler 本地 D1 与本地 R2，首次启动建空表。生产数据不会自动复制到本地。
+- `npm run test:blog` 使用独立的临时 D1 和 R2 测试编辑、排序、删除与图片上传读取。
+- Pages 使用 [`wrangler.json`](wrangler.json) 中的 `DB`（D1）与 `MEDIA`（R2）绑定，图片默认经同源 `/media/$` 路由读取并附带长期不可变缓存（也支持通过可选环境变量 `MEDIA_PUBLIC_BASE_URL` 切换自定义图床域名）。站长口令由 Pages 密钥 `TUTORING_ADMIN_PASSWORD` 提供。仅在有新表结构变更时执行 `npx wrangler d1 migrations apply DB --remote --config wrangler.json`，迁移目录为 `d1/migrations`，不包含文章数据。
 - 设置 `NITRO_PRESET=cloudflare-pages` 后执行 `npm run build`，用 `npx wrangler pages deploy dist --project-name major-tutor --branch main` 发布。

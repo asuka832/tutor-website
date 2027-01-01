@@ -142,7 +142,7 @@ function authPopupPlugin(): Plugin {
   };
 }
 
-// Vite runs outside Workers. Use the same local D1 database as Wrangler, never production.
+// Vite runs outside Workers. Use the same local D1 & R2 bindings as Wrangler, never production.
 function localBlogD1(): Plugin {
   return {
     name: "blog:local-d1",
@@ -150,10 +150,15 @@ function localBlogD1(): Plugin {
     async configureServer(server) {
       const { getPlatformProxy } = await import("wrangler");
       const proxy = await getPlatformProxy({ configPath: "wrangler.json", remoteBindings: false });
-      const runtime = globalThis as typeof globalThis & { __blogDevDB?: unknown };
+      const runtime = globalThis as typeof globalThis & {
+        __blogDevDB?: unknown;
+        __blogDevMedia?: unknown;
+      };
       runtime.__blogDevDB = proxy.env.DB;
+      runtime.__blogDevMedia = proxy.env.MEDIA;
       server.httpServer?.once("close", () => {
         if (runtime.__blogDevDB === proxy.env.DB) delete runtime.__blogDevDB;
+        if (runtime.__blogDevMedia === proxy.env.MEDIA) delete runtime.__blogDevMedia;
         void proxy.dispose();
       });
     },

@@ -10,5 +10,11 @@
       "database_id": "7c4baf2d-08e1-40ba-bc62-94fa3f58b545",
       "migrations_dir": "d1/migrations"
     }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "major-blog-media"
+    }
   ]
 }

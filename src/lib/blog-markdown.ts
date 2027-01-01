@@ -1,5 +1,42 @@
 import type { BlogPostBlock } from "@/lib/blog-content";
 
+const IMAGE_LINE_RE =
+  /^!\[([^\]]*)\]\(\s*(?:<([^>]+)>|([^\s)]+))(?:\s+(?:"([^"]*)"|'([^']*)'))?\s*\)$/;
+
+export function sanitizeImageUrl(raw: string): string | null {
+  const url = raw.trim();
+  if (!url) return null;
+  if (url.startsWith("/") && !url.startsWith("//")) {
+    return url;
+  }
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return url;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function parseStandaloneImageLine(
+  trimmed: string,
+): Extract<BlogPostBlock, { type: "image" }> | null {
+  const match = trimmed.match(IMAGE_LINE_RE);
+  if (!match) return null;
+  const src = sanitizeImageUrl(match[2] ?? match[3] ?? "");
+  if (!src) return null;
+  const alt = (match[1] ?? "").trim();
+  const caption = (match[4] ?? match[5])?.trim() || undefined;
+  return {
+    type: "image",
+    src,
+    alt,
+    ...(caption ? { caption } : {}),
+  };
+}
+
 /**
  * Lightweight Markdown -> BlogPostBlock[] parser for mobile-friendly authoring.
  * Supports:
@@ -7,6 +44,7 @@ import type { BlogPostBlock } from "@/lib/blog-content";
  *   - `>` blockquotes and `> [!NOTE] Title` callouts
  *   - `-` / `*` bullet lists
  *   - fenced ```lang code blocks
+ *   - standalone `![alt](url "caption")` images
  *   - blank-line separated paragraphs
  */
 export function parseMarkdownToBlocks(markdown: string): BlogPostBlock[] {
@@ -48,6 +86,14 @@ export function parseMarkdownToBlocks(markdown: string): BlogPostBlock[] {
         type: "heading",
         text: headingMatch[1].trim(),
       });
+      i += 1;
+      continue;
+    }
+
+    // Standalone image
+    const imageBlock = parseStandaloneImageLine(trimmed);
+    if (imageBlock) {
+      blocks.push(imageBlock);
       i += 1;
       continue;
     }
@@ -95,7 +141,8 @@ export function parseMarkdownToBlocks(markdown: string): BlogPostBlock[] {
         t.startsWith("```") ||
         /^#{1,3}\s+/.test(t) ||
         t.startsWith(">") ||
-        /^[-*+]\s+/.test(t)
+        /^[-*+]\s+/.test(t) ||
+        parseStandaloneImageLine(t) !== null
       ) {
         break;
       }
@@ -116,6 +163,7 @@ export function parseMarkdownToBlocks(markdown: string): BlogPostBlock[] {
 export function estimateReadingTime(markdown: string): string {
   const plain = markdown
     .replace(/```[\s\S]*?```/g, " ")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
     .replace(/[#>*`_\-[\]()]/g, " ")
     .trim();
   // Count CJK characters + English words
@@ -124,14 +172,15 @@ export function estimateReadingTime(markdown: string): string {
     .replace(/[\u4e00-\u9fff]/g, " ")
     .split(/\s+/)
     .filter(Boolean).length;
-  const minutes = Math.max(1, Math.ceil((cjkCount / 320) + (wordCount / 200)));
+  const minutes = Math.max(1, Math.ceil(cjkCount / 320 + wordCount / 200));
   return `${minutes} 分钟`;
 }
 
 export function extractSummary(markdown: string, maxLen = 72): string {
   const blocks = parseMarkdownToBlocks(markdown);
   const firstPara = blocks.find((b) => b.type === "paragraph");
-  const text = firstPara && firstPara.type === "paragraph" ? firstPara.text : markdown.trim();
+  const fallback = markdown.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").trim();
+  const text = firstPara && firstPara.type === "paragraph" ? firstPara.text : fallback;
   const clean = text.replace(/\s+/g, " ").trim();
   if (clean.length <= maxLen) return clean;
   return `${clean.slice(0, maxLen).trim()}…`;

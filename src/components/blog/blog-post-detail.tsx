@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, ImageOff, X } from "lucide-react";
 import type { BlogArticle, BlogPostBlock } from "@/lib/blog-content";
 import {
   blogStrings,
@@ -7,6 +8,99 @@ import {
   formatReadingTime,
   useBlogLocale,
 } from "@/lib/blog-i18n";
+
+function PostImageBlock({
+  block,
+}: {
+  block: Extract<BlogPostBlock, { type: "image" }>;
+}) {
+  const [failed, setFailed] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+  const caption = block.caption || block.alt;
+
+  useEffect(() => {
+    setFailed(false);
+  }, [block.src]);
+
+  useEffect(() => {
+    if (!zoomed) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setZoomed(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [zoomed]);
+
+  if (failed) {
+    return (
+      <figure className="my-7">
+        <div className="flex items-center gap-2.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-5 text-xs text-[var(--fg-muted)]">
+          <ImageOff className="size-4 shrink-0 opacity-70" />
+          <span className="truncate">
+            图片暂时无法加载{caption ? `：${caption}` : ""}
+          </span>
+        </div>
+      </figure>
+    );
+  }
+
+  return (
+    <>
+      <figure className="my-7">
+        <button
+          type="button"
+          onClick={() => setZoomed(true)}
+          aria-label={caption ? `放大查看图片：${caption}` : "放大查看图片"}
+          className="group block w-full cursor-zoom-in overflow-hidden rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] transition-colors hover:border-[var(--border-strong)] focus:outline-none focus-visible:border-[var(--fg-heading)]"
+        >
+          <img
+            src={block.src}
+            alt={block.alt}
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailed(true)}
+            className="mx-auto block max-h-[75vh] w-auto max-w-full object-contain"
+          />
+        </button>
+        {caption ? (
+          <figcaption className="mt-2.5 text-center text-xs leading-relaxed text-[var(--fg-muted)]">
+            {caption}
+          </figcaption>
+        ) : null}
+      </figure>
+
+      {zoomed ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={caption || "图片预览"}
+          onClick={() => setZoomed(false)}
+          className="fixed inset-0 z-50 flex cursor-zoom-out flex-col items-center justify-center bg-black/85 p-4 backdrop-blur-xs sm:p-8"
+        >
+          <button
+            type="button"
+            onClick={() => setZoomed(false)}
+            aria-label="关闭预览"
+            className="absolute top-4 right-4 inline-flex size-9 items-center justify-center rounded-full border border-white/15 bg-black/50 text-white/80 transition-colors hover:bg-black/80 hover:text-white"
+          >
+            <X className="size-4" />
+          </button>
+          <img
+            src={block.src}
+            alt={block.alt}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[85vh] max-w-[94vw] cursor-default rounded-md object-contain shadow-2xl"
+          />
+          {caption ? (
+            <p className="mt-3 max-w-xl text-center text-xs text-white/75">
+              {caption}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+}
 
 export function PostBlockRenderer({ block }: { block: BlogPostBlock }) {
   if (block.type === "heading") {
@@ -23,6 +117,10 @@ export function PostBlockRenderer({ block }: { block: BlogPostBlock }) {
         {block.text}
       </p>
     );
+  }
+
+  if (block.type === "image") {
+    return <PostImageBlock block={block} />;
   }
 
   if (block.type === "quote") {

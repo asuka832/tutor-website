@@ -10,6 +10,21 @@ import {
   listBlogPosts,
   saveBlogPost,
 } from "../src/lib/blog-store.server.ts";
+import {
+  MediaUploadError,
+  getBlogMediaResponse,
+  uploadBlogImage,
+} from "../src/lib/blog-media.server.ts";
+import { extractSummary, parseMarkdownToBlocks } from "../src/lib/blog-markdown.ts";
+
+// Minimal valid 1x1 PNG binary
+const SAMPLE_PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+  0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+  0x42, 0x60, 0x82,
+]);
 
 test("D1 is the only source of published posts", async (t) => {
   const proxy = await getPlatformProxy({
@@ -43,7 +58,7 @@ test("D1 is the only source of published posts", async (t) => {
     featured: true,
     relatedTutoring: { label: "讲义", description: "试读", hash: "notes" },
     markdown:
-      "正文\n\n## 标题\n\n- 一\n- 二\n\n> 引用\n\n> [!NOTE] 提示\n> 说明\n\n```js\n  let x = 1;\n```",
+      "正文\n\n## 标题\n\n![东湖晚霞](/media/blog/2027/01/abcd1234.png \"武汉傍晚\")\n\n- 一\n- 二\n\n> 引用\n\n> [!NOTE] 提示\n> 说明\n\n```js\n  let x = 1;\n```",
   };
   const first = await saveBlogPost(input, request);
   const other = await saveBlogPost({ ...input, date: "2026-10-01" }, request);
@@ -62,6 +77,7 @@ test("D1 is the only source of published posts", async (t) => {
   assert.deepEqual(post.blocks, [
     { type: "paragraph", text: "正文" },
     { type: "heading", text: "标题" },
+    { type: "image", src: "/media/blog/2027/01/abcd1234.png", alt: "东湖晚霞", caption: "武汉傍晚" },
     { type: "list", items: ["一", "二"] },
     { type: "quote", text: "引用" },
     { type: "callout", title: "提示", body: "说明" },
@@ -83,4 +99,93 @@ test("D1 is the only source of published posts", async (t) => {
   assert.deepEqual(await listAdminPosts(request), []);
   assert.deepEqual(await listBlogIndex(request), []);
   assert.deepEqual(await listBlogPosts(request), []);
+});
+
+test("R2 blog media uploads, validates magic bytes, and serves immutable images", async (t) => {
+  const proxy = await getPlatformProxy({
+    configPath: "wrangler.json",
+    persist: false,
+    remoteBindings: false,
+  });
+  t.after(() => proxy.dispose());
+  const { MEDIA } = proxy.env;
+  const makeRequest = (headers = {}) =>
+    Object.assign(new Request("http://localhost/media/test", { headers }), {
+      runtime: { cloudflare: { env: { MEDIA } } },
+    });
+
+  // Upload valid PNG with meaningful filename
+  const pngFile = new File([SAMPLE_PNG], "东湖落日.png", { type: "image/png" });
+  const uploaded = await uploadBlogImage(pngFile, makeRequest(), new Date("2027-01-15T00:00:00Z"));
+  assert.match(uploaded.key, /^blog\/2027\/01\/[a-z0-9]+\.png$/);
+  assert.equal(uploaded.url, `/media/${uploaded.key}`);
+  assert.equal(uploaded.contentType, "image/png");
+  assert.equal(uploaded.size, SAMPLE_PNG.byteLength);
+  assert.equal(uploaded.alt, "东湖落日");
+
+  // Generic screenshot filename yields empty alt so it doesn't clutter captions
+  const genericFile = new File([SAMPLE_PNG], "IMG_20270101.png", { type: "image/png" });
+  const genericUploaded = await uploadBlogImage(genericFile, makeRequest());
+  assert.equal(genericUploaded.alt, "");
+
+  // Fetch uploaded image via GET
+  const getRes = await getBlogMediaResponse(uploaded.key, makeRequest(), "GET");
+  assert.equal(getRes.status, 200);
+  assert.equal(getRes.headers.get("content-type"), "image/png");
+  assert.equal(getRes.headers.get("x-content-type-options"), "nosniff");
+  assert.match(getRes.headers.get("cache-control") ?? "", /immutable/);
+  const servedBytes = new Uint8Array(await getRes.arrayBuffer());
+  assert.deepEqual(servedBytes, SAMPLE_PNG);
+
+  // HEAD + ETag 304 Not Modified
+  const etag = getRes.headers.get("etag");
+  assert.ok(etag);
+  const headRes = await getBlogMediaResponse(uploaded.key, makeRequest(), "HEAD");
+  assert.equal(headRes.status, 200);
+  assert.equal(headRes.headers.get("content-length"), String(SAMPLE_PNG.byteLength));
+  const notModRes = await getBlogMediaResponse(
+    uploaded.key,
+    makeRequest({ "if-none-match": etag }),
+    "GET",
+  );
+  assert.equal(notModRes.status, 304);
+
+  // Reject unsafe keys and missing objects
+  const badKeyRes = await getBlogMediaResponse("../secret.png", makeRequest(), "GET");
+  assert.equal(badKeyRes.status, 404);
+  const missingRes = await getBlogMediaResponse(
+    "blog/2027/01/0000000000000000.png",
+    makeRequest(),
+    "GET",
+  );
+  assert.equal(missingRes.status, 404);
+
+  // Reject SVG / non-image payloads even if MIME says image/png
+  const svgFile = new File(['<svg xmlns="http://www.w3.org/2000/svg"></svg>'], "xss.svg", {
+    type: "image/png",
+  });
+  await assert.rejects(
+    () => uploadBlogImage(svgFile, makeRequest()),
+    (err) => err instanceof MediaUploadError && err.status === 400,
+  );
+});
+
+test("Markdown image parser handles safe URLs and rejects javascript: URLs", () => {
+  const md = [
+    "第一段文字",
+    "![图表](/media/blog/2027/01/demo.webp)",
+    "![外链](https://example.com/a.jpg '外链图注')",
+    "![坏链](javascript:alert(1))",
+    "第二段文字",
+  ].join("\n");
+
+  const blocks = parseMarkdownToBlocks(md);
+  assert.deepEqual(blocks, [
+    { type: "paragraph", text: "第一段文字" },
+    { type: "image", src: "/media/blog/2027/01/demo.webp", alt: "图表" },
+    { type: "image", src: "https://example.com/a.jpg", alt: "外链", caption: "外链图注" },
+    { type: "paragraph", text: "![坏链](javascript:alert(1)) 第二段文字" },
+  ]);
+
+  assert.equal(extractSummary("![封面](/media/blog/2027/01/a.png)\n\n真正摘要"), "真正摘要");
 });

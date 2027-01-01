@@ -1,6 +1,26 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ClipboardEvent,
+  type DragEvent,
+  type FormEvent,
+} from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, Check, Eye, FileUp, Lock, LogOut, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  Eye,
+  FileUp,
+  ImagePlus,
+  Loader2,
+  Lock,
+  LogOut,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import type { BlogCategory, BlogPostRecord } from "@/lib/blog-content";
 import { parseMarkdownToBlocks } from "@/lib/blog-markdown";
 import { PostBlockRenderer } from "./blog-post-detail";
@@ -41,6 +61,9 @@ export function BlogWritePage() {
   const [previewMode, setPreviewMode] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
+  const [uploadingImages, setUploadingImages] = useState(false);
+  const [uploadProgressText, setUploadProgressText] = useState("");
+  const [dragActive, setDragActive] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{
     type: "ok" | "error";
     text: string;
@@ -49,6 +72,7 @@ export function BlogWritePage() {
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
   const listRequest = useRef<AbortController | null>(null);
 
   async function loadPosts() {
@@ -171,6 +195,147 @@ export function BlogWritePage() {
       const pos = start + snippet.length;
       el.setSelectionRange(pos, pos);
     });
+  }
+
+  function insertBlockSnippet(blockText: string, selectionStart?: number, selectionEnd?: number) {
+    const el = textareaRef.current;
+    setMarkdown((prev) => {
+      const start = selectionStart ?? el?.selectionStart ?? prev.length;
+      const end = selectionEnd ?? el?.selectionEnd ?? prev.length;
+      const before = prev.slice(0, start);
+      const after = prev.slice(end);
+      const prefix = !before ? "" : before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
+      const suffix = !after ? "\n" : after.startsWith("\n\n") ? "" : after.startsWith("\n") ? "\n" : "\n\n";
+      const inserted = `${prefix}${blockText}${suffix}`;
+      const nextPos = start + inserted.length;
+      if (el) {
+        requestAnimationFrame(() => {
+          el.focus();
+          el.setSelectionRange(nextPos, nextPos);
+        });
+      }
+      return before + inserted + after;
+    });
+  }
+
+  async function uploadAndInsertImages(files: File[]) {
+    const candidates = files.filter(
+      (f) => f.type.startsWith("image/") || /\.(jpe?g|png|webp|gif|avif)$/i.test(f.name),
+    );
+    if (candidates.length === 0 || uploadingImages) return;
+
+    const el = textareaRef.current;
+    const start = el?.selectionStart;
+    const end = el?.selectionEnd;
+
+    setUploadingImages(true);
+    setStatusMessage(null);
+    const snippets: string[] = [];
+    const errors: string[] = [];
+
+    try {
+      for (let idx = 0; idx < candidates.length; idx++) {
+        const file = candidates[idx];
+        setUploadProgressText(
+          candidates.length > 1 ? `上传中 ${idx + 1}/${candidates.length}…` : "上传图片中…",
+        );
+
+        if (file.size > 10 * 1024 * 1024) {
+          errors.push(`「${file.name || "图片"}」超过 10 MB`);
+          continue;
+        }
+
+        const form = new FormData();
+        form.append("file", file);
+
+        const res = await fetch("/api/blog/admin/images", {
+          method: "POST",
+          body: form,
+        });
+        if (res.status === 401) {
+          setAuthState("guest");
+          return;
+        }
+        const data = (await res.json().catch(() => ({}))) as {
+          url?: string;
+          alt?: string;
+          error?: string;
+        };
+        if (!res.ok || !data.url) {
+          errors.push(data.error ?? `「${file.name || "图片"}」上传失败`);
+          continue;
+        }
+        const safeAlt = (data.alt ?? "").replace(/[\r\n[\]]/g, " ").trim();
+        snippets.push(`![${safeAlt}](${data.url})`);
+      }
+
+      if (snippets.length > 0) {
+        insertBlockSnippet(snippets.join("\n\n"), start, end);
+      }
+
+      if (errors.length > 0 && snippets.length > 0) {
+        setStatusMessage({
+          type: "error",
+          text: `已插入 ${snippets.length} 张图片，部分失败：${errors[0]}`,
+        });
+      } else if (errors.length > 0) {
+        setStatusMessage({ type: "error", text: errors[0] });
+      } else if (snippets.length > 0) {
+        setStatusMessage({
+          type: "ok",
+          text:
+            snippets.length === 1
+              ? "图片已上传至 R2 并插入正文"
+              : `已上传 ${snippets.length} 张图片并插入正文`,
+        });
+      }
+    } catch {
+      setStatusMessage({ type: "error", text: "网络异常，图片上传失败" });
+    } finally {
+      setUploadingImages(false);
+      setUploadProgressText("");
+    }
+  }
+
+  function handleSelectImages(e: ChangeEvent<HTMLInputElement>) {
+    const selected = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (selected.length > 0) {
+      void uploadAndInsertImages(selected);
+    }
+  }
+
+  function handlePaste(e: ClipboardEvent<HTMLTextAreaElement>) {
+    const items = Array.from(e.clipboardData?.items ?? []);
+    const imageFiles = items
+      .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
+      .map((item) => item.getAsFile())
+      .filter((file): file is File => file !== null);
+    if (imageFiles.length === 0) return;
+    e.preventDefault();
+    void uploadAndInsertImages(imageFiles);
+  }
+
+  function handleDragOver(e: DragEvent<HTMLTextAreaElement>) {
+    if (Array.from(e.dataTransfer?.types ?? []).includes("Files")) {
+      e.preventDefault();
+      if (!dragActive) setDragActive(true);
+    }
+  }
+
+  function handleDragLeave() {
+    if (dragActive) setDragActive(false);
+  }
+
+  function handleDrop(e: DragEvent<HTMLTextAreaElement>) {
+    setDragActive(false);
+    const files = Array.from(e.dataTransfer?.files ?? []);
+    const hasImages = files.some(
+      (f) => f.type.startsWith("image/") || /\.(jpe?g|png|webp|gif|avif)$/i.test(f.name),
+    );
+    if (!hasImages) return;
+    e.preventDefault();
+    void uploadAndInsertImages(files);
   }
 
   async function handleImportFile(e: ChangeEvent<HTMLInputElement>) {
@@ -563,9 +728,30 @@ export function BlogWritePage() {
               <button
                 type="button"
                 onClick={() => insertSnippet("\n> [!NOTE] 提示\n> ")}
-                className="rounded border border-[var(--border-hairline)] px-2 py-1 font-mono text-[11px] text-[var(--fg-muted)] hover:text-[var(--fg-heading)]"
+                className="rounded border border-[var(--border-hairline)] px-2 py-1 font-mono text-[11px] text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg-heading)]"
               >
                 提示框
+              </button>
+              <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                multiple
+                onChange={handleSelectImages}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={uploadingImages}
+                onClick={() => imageInputRef.current?.click()}
+                className="inline-flex items-center gap-1 rounded border border-[var(--border-hairline)] px-2 py-1 font-mono text-[11px] text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg-heading)] disabled:opacity-50"
+              >
+                {uploadingImages ? (
+                  <Loader2 className="size-3 animate-spin" />
+                ) : (
+                  <ImagePlus className="size-3" />
+                )}
+                <span>{uploadingImages ? uploadProgressText || "上传中…" : "图片"}</span>
               </button>
             </div>
 
@@ -598,10 +784,19 @@ export function BlogWritePage() {
               ref={textareaRef}
               value={markdown}
               onChange={(e) => setMarkdown(e.target.value)}
-              placeholder="直接写正文即可，支持普通分段，或用 ## 标题、- 列表、> 引用、``` 代码块…"
+              onPaste={handlePaste}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              placeholder="直接写正文即可，支持普通分段、## 标题、- 列表、> 引用、代码块，也支持点击「图片」按钮、直接粘贴或拖拽上传图片…"
               required
               rows={12}
-              className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 text-[15.5px] leading-[1.85] text-[var(--fg-heading)] placeholder:text-[var(--fg-subtle)] focus:border-[var(--fg-heading)] focus:outline-none"
+              className={cn(
+                "w-full rounded-md border bg-[var(--bg-surface)] p-4 text-[15.5px] leading-[1.85] text-[var(--fg-heading)] placeholder:text-[var(--fg-subtle)] focus:border-[var(--fg-heading)] focus:outline-none",
+                dragActive
+                  ? "border-dashed border-[var(--fg-heading)] bg-[var(--bg-hover)]"
+                  : "border-[var(--border-hairline)]",
+              )}
             />
           )}
 
@@ -636,7 +831,7 @@ export function BlogWritePage() {
           <div className="flex items-center gap-3 pt-1">
             <button
               type="submit"
-              disabled={submitting || !title.trim() || !markdown.trim()}
+              disabled={submitting || uploadingImages || !title.trim() || !markdown.trim()}
               className="flex-1 rounded-md bg-[var(--fg-heading)] py-3 text-sm font-medium text-[var(--bg-canvas)] transition-opacity hover:opacity-90 disabled:opacity-40 sm:flex-none sm:px-8"
             >
               {submitting ? "保存中…" : editingSlug ? "保存修改" : "发布文章"}

@@ -6,7 +6,8 @@ export type BlogPostBlock =
   | { type: "quote"; text: string; cite?: string }
   | { type: "list"; items: string[] }
   | { type: "callout"; title?: string; body: string }
-  | { type: "code"; language?: string; content: string };
+  | { type: "code"; language?: string; content: string }
+  | { type: "image"; src: string; alt: string; caption?: string };
 
 export type BlogPost = {
   slug: string;

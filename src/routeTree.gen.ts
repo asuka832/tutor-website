@@ -12,12 +12,14 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as TutoringRouteImport } from './routes/tutoring'
 import { Route as WriteRouteImport } from './routes/write'
+import { Route as MediaSplatRouteImport } from './routes/media/$'
 import { Route as PostsIndexRouteImport } from './routes/posts/index'
 import { Route as PostsSlugRouteImport } from './routes/posts/$slug'
 import { Route as TutoringAdminRouteImport } from './routes/tutoring_.admin'
 import { Route as ApiBlogPostsRouteImport } from './routes/api/blog/posts'
 import { Route as ApiTutoringBookingsRouteImport } from './routes/api/tutoring/bookings'
 import { Route as ApiTutoringOverviewRouteImport } from './routes/api/tutoring/overview'
+import { Route as ApiBlogAdminImagesRouteImport } from './routes/api/blog/admin/images'
 import { Route as ApiBlogAdminPostsRouteImport } from './routes/api/blog/admin/posts'
 import { Route as ApiBlogPostsSlugRouteImport } from './routes/api/blog/posts.$slug'
 import { Route as ApiTutoringAdminBookingsRouteImport } from './routes/api/tutoring/admin/bookings'
@@ -41,6 +43,11 @@ const TutoringRoute = TutoringRouteImport.update({
 const WriteRoute = WriteRouteImport.update({
   id: '/write',
   path: '/write',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MediaSplatRoute = MediaSplatRouteImport.update({
+  id: '/media/$',
+  path: '/media/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PostsIndexRoute = PostsIndexRouteImport.update({
@@ -71,6 +78,11 @@ const ApiTutoringBookingsRoute = ApiTutoringBookingsRouteImport.update({
 const ApiTutoringOverviewRoute = ApiTutoringOverviewRouteImport.update({
   id: '/api/tutoring/overview',
   path: '/api/tutoring/overview',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBlogAdminImagesRoute = ApiBlogAdminImagesRouteImport.update({
+  id: '/api/blog/admin/images',
+  path: '/api/blog/admin/images',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiBlogAdminPostsRoute = ApiBlogAdminPostsRouteImport.update({
@@ -127,12 +139,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/tutoring': typeof TutoringRoute
   '/write': typeof WriteRoute
+  '/media/$': typeof MediaSplatRoute
   '/posts/$slug': typeof PostsSlugRoute
   '/tutoring/admin': typeof TutoringAdminRoute
   '/posts/': typeof PostsIndexRoute
   '/api/blog/posts': typeof ApiBlogPostsRouteWithChildren
   '/api/tutoring/bookings': typeof ApiTutoringBookingsRoute
   '/api/tutoring/overview': typeof ApiTutoringOverviewRoute
+  '/api/blog/admin/images': typeof ApiBlogAdminImagesRoute
   '/api/blog/admin/posts': typeof ApiBlogAdminPostsRouteWithChildren
   '/api/blog/posts/$slug': typeof ApiBlogPostsSlugRoute
   '/api/tutoring/admin/bookings': typeof ApiTutoringAdminBookingsRouteWithChildren
@@ -147,12 +161,14 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/tutoring': typeof TutoringRoute
   '/write': typeof WriteRoute
+  '/media/$': typeof MediaSplatRoute
   '/posts/$slug': typeof PostsSlugRoute
   '/tutoring/admin': typeof TutoringAdminRoute
   '/posts': typeof PostsIndexRoute
   '/api/blog/posts': typeof ApiBlogPostsRouteWithChildren
   '/api/tutoring/bookings': typeof ApiTutoringBookingsRoute
   '/api/tutoring/overview': typeof ApiTutoringOverviewRoute
+  '/api/blog/admin/images': typeof ApiBlogAdminImagesRoute
   '/api/blog/admin/posts': typeof ApiBlogAdminPostsRouteWithChildren
   '/api/blog/posts/$slug': typeof ApiBlogPostsSlugRoute
   '/api/tutoring/admin/bookings': typeof ApiTutoringAdminBookingsRouteWithChildren
@@ -168,12 +184,14 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/tutoring': typeof TutoringRoute
   '/write': typeof WriteRoute
+  '/media/$': typeof MediaSplatRoute
   '/posts/$slug': typeof PostsSlugRoute
   '/tutoring_/admin': typeof TutoringAdminRoute
   '/posts/': typeof PostsIndexRoute
   '/api/blog/posts': typeof ApiBlogPostsRouteWithChildren
   '/api/tutoring/bookings': typeof ApiTutoringBookingsRoute
   '/api/tutoring/overview': typeof ApiTutoringOverviewRoute
+  '/api/blog/admin/images': typeof ApiBlogAdminImagesRoute
   '/api/blog/admin/posts': typeof ApiBlogAdminPostsRouteWithChildren
   '/api/blog/posts/$slug': typeof ApiBlogPostsSlugRoute
   '/api/tutoring/admin/bookings': typeof ApiTutoringAdminBookingsRouteWithChildren
@@ -190,12 +208,14 @@ export interface FileRouteTypes {
     | '/'
     | '/tutoring'
     | '/write'
+    | '/media/$'
     | '/posts/$slug'
     | '/tutoring/admin'
     | '/posts/'
     | '/api/blog/posts'
     | '/api/tutoring/bookings'
     | '/api/tutoring/overview'
+    | '/api/blog/admin/images'
     | '/api/blog/admin/posts'
     | '/api/blog/posts/$slug'
     | '/api/tutoring/admin/bookings'
@@ -210,12 +230,14 @@ export interface FileRouteTypes {
     | '/'
     | '/tutoring'
     | '/write'
+    | '/media/$'
     | '/posts/$slug'
     | '/tutoring/admin'
     | '/posts'
     | '/api/blog/posts'
     | '/api/tutoring/bookings'
     | '/api/tutoring/overview'
+    | '/api/blog/admin/images'
     | '/api/blog/admin/posts'
     | '/api/blog/posts/$slug'
     | '/api/tutoring/admin/bookings'
@@ -230,12 +252,14 @@ export interface FileRouteTypes {
     | '/'
     | '/tutoring'
     | '/write'
+    | '/media/$'
     | '/posts/$slug'
     | '/tutoring_/admin'
     | '/posts/'
     | '/api/blog/posts'
     | '/api/tutoring/bookings'
     | '/api/tutoring/overview'
+    | '/api/blog/admin/images'
     | '/api/blog/admin/posts'
     | '/api/blog/posts/$slug'
     | '/api/tutoring/admin/bookings'
@@ -251,12 +275,14 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   TutoringRoute: typeof TutoringRoute
   WriteRoute: typeof WriteRoute
+  MediaSplatRoute: typeof MediaSplatRoute
   PostsSlugRoute: typeof PostsSlugRoute
   TutoringAdminRoute: typeof TutoringAdminRoute
   PostsIndexRoute: typeof PostsIndexRoute
   ApiBlogPostsRoute: typeof ApiBlogPostsRouteWithChildren
   ApiTutoringBookingsRoute: typeof ApiTutoringBookingsRoute
   ApiTutoringOverviewRoute: typeof ApiTutoringOverviewRoute
+  ApiBlogAdminImagesRoute: typeof ApiBlogAdminImagesRoute
   ApiBlogAdminPostsRoute: typeof ApiBlogAdminPostsRouteWithChildren
   ApiTutoringAdminBookingsRoute: typeof ApiTutoringAdminBookingsRouteWithChildren
   ApiTutoringAdminNotificationsRoute: typeof ApiTutoringAdminNotificationsRoute
@@ -286,6 +312,13 @@ declare module '@tanstack/react-router' {
       path: '/write'
       fullPath: '/write'
       preLoaderRoute: typeof WriteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/media/$': {
+      id: '/media/$'
+      path: '/media/$'
+      fullPath: '/media/$'
+      preLoaderRoute: typeof MediaSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/posts/': {
@@ -328,6 +361,13 @@ declare module '@tanstack/react-router' {
       path: '/api/tutoring/overview'
       fullPath: '/api/tutoring/overview'
       preLoaderRoute: typeof ApiTutoringOverviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/blog/admin/images': {
+      id: '/api/blog/admin/images'
+      path: '/api/blog/admin/images'
+      fullPath: '/api/blog/admin/images'
+      preLoaderRoute: typeof ApiBlogAdminImagesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/blog/admin/posts': {
@@ -438,12 +478,14 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   TutoringRoute: TutoringRoute,
   WriteRoute: WriteRoute,
+  MediaSplatRoute: MediaSplatRoute,
   PostsSlugRoute: PostsSlugRoute,
   TutoringAdminRoute: TutoringAdminRoute,
   PostsIndexRoute: PostsIndexRoute,
   ApiBlogPostsRoute: ApiBlogPostsRouteWithChildren,
   ApiTutoringBookingsRoute: ApiTutoringBookingsRoute,
   ApiTutoringOverviewRoute: ApiTutoringOverviewRoute,
+  ApiBlogAdminImagesRoute: ApiBlogAdminImagesRoute,
   ApiBlogAdminPostsRoute: ApiBlogAdminPostsRouteWithChildren,
   ApiTutoringAdminBookingsRoute: ApiTutoringAdminBookingsRouteWithChildren,
   ApiTutoringAdminNotificationsRoute: ApiTutoringAdminNotificationsRoute,

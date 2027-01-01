@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, LayoutGrid, Share2 } from "lucide-react";
 import { BlogShell } from "@/components/blog/blog-layout";
+import { LinksGraph } from "@/components/blog/links-graph";
 import { blogStrings, useBlogLocale } from "@/lib/blog-i18n";
 import type { BlogLink } from "@/lib/blog-links";
 import { loadBlogLinks } from "@/lib/blog-loaders";
@@ -87,19 +89,55 @@ function LinksPage() {
 function LinksContent({ links }: { links: BlogLink[] }) {
   const { locale } = useBlogLocale();
   const t = blogStrings[locale];
+  const [view, setView] = useState<"graph" | "grid">("graph");
 
   return (
     <div className="mx-auto max-w-[680px] px-6 pt-12 pb-20 sm:pt-16 sm:pb-24">
-      <header>
-        <h1 className="text-2xl font-bold tracking-tight text-[var(--fg-heading)] sm:text-3xl">
-          {t.linksTitle}
-        </h1>
-        <p className="mt-2 text-sm text-[var(--fg-muted)]">{t.linksSubtitle}</p>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--fg-heading)] sm:text-3xl">
+            {t.linksTitle}
+          </h1>
+          <p className="mt-2 text-sm text-[var(--fg-muted)]">{t.linksSubtitle}</p>
+        </div>
+
+        <div
+          role="group"
+          aria-label={locale === "zh" ? "切换友链视图" : "Switch links view"}
+          className="inline-flex items-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5 text-xs"
+        >
+          <button
+            type="button"
+            onClick={() => setView("graph")}
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 transition-colors ${
+              view === "graph"
+                ? "bg-[var(--fg-heading)] text-[var(--bg-canvas)] font-medium"
+                : "text-[var(--fg-muted)] hover:text-[var(--fg-heading)]"
+            }`}
+          >
+            <Share2 className="size-3.5" />
+            <span>{locale === "zh" ? "图谱" : "Graph"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setView("grid")}
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 transition-colors ${
+              view === "grid"
+                ? "bg-[var(--fg-heading)] text-[var(--bg-canvas)] font-medium"
+                : "text-[var(--fg-muted)] hover:text-[var(--fg-heading)]"
+            }`}
+          >
+            <LayoutGrid className="size-3.5" />
+            <span>{locale === "zh" ? "卡片" : "Cards"}</span>
+          </button>
+        </div>
       </header>
 
       <hr className="my-8 border-0 border-t border-[var(--border-hairline)]" />
 
-      {links.length === 0 ? (
+      {view === "graph" ? (
+        <LinksGraph links={links} locale={locale} />
+      ) : links.length === 0 ? (
         <p className="py-10 text-sm text-[var(--fg-muted)]">{t.linksEmpty}</p>
       ) : (
         <div className="grid gap-3.5 sm:grid-cols-2">

@@ -18,7 +18,12 @@ import {
   getBlogMediaResponse,
   uploadBlogImage,
 } from "../src/lib/blog-media.server.ts";
-import { extractSummary, parseMarkdownToBlocks } from "../src/lib/blog-markdown.ts";
+import {
+  extractSummary,
+  parseMarkdownToBlocks,
+  tokenizeInlineMath,
+} from "../src/lib/blog-markdown.ts";
+import { createBlogViewerCookie } from "../src/lib/blog-viewer-auth.server.ts";
 
 // Minimal valid 1x1 PNG binary
 const SAMPLE_PNG = new Uint8Array([
@@ -40,16 +45,15 @@ test("D1 is the only source of published posts", async (t) => {
   const request = Object.assign(new Request("http://localhost"), {
     runtime: { cloudflare: { env: { DB } } },
   });
-  const migration = await readFile(
-    new URL("../d1/migrations/0001_blog_posts.sql", import.meta.url),
-    "utf8",
-  );
-  await DB.batch(
-    migration
-      .split(";")
-      .filter((sql) => sql.trim())
-      .map((sql) => DB.prepare(sql)),
-  );
+  for (const file of ["0001_blog_posts.sql", "0003_blog_visibility.sql"]) {
+    const migration = await readFile(new URL(`../d1/migrations/${file}`, import.meta.url), "utf8");
+    await DB.batch(
+      migration
+        .split(";")
+        .filter((sql) => sql.trim())
+        .map((sql) => DB.prepare(sql)),
+    );
+  }
 
   assert.deepEqual(await listBlogPosts(request), []);
   const input = {
@@ -115,7 +119,7 @@ test("Blog categories can be added, deleted, and used for posts dynamically", as
   const request = Object.assign(new Request("http://localhost"), {
     runtime: { cloudflare: { env: { DB } } },
   });
-  for (const file of ["0001_blog_posts.sql", "0002_blog_categories.sql"]) {
+  for (const file of ["0001_blog_posts.sql", "0002_blog_categories.sql", "0003_blog_visibility.sql"]) {
     const migration = await readFile(new URL(`../d1/migrations/${file}`, import.meta.url), "utf8");
     await DB.batch(
       migration
@@ -253,4 +257,131 @@ test("Markdown image parser handles standalone, inline, and unsafe URLs", () => 
   ]);
 
   assert.equal(extractSummary("![封面](/media/blog/2027/01/a.png)\n\n真正摘要"), "真正摘要");
+});
+
+test("Private posts and private media are protected from unauthenticated access", async (t) => {
+  const proxy = await getPlatformProxy({
+    configPath: "wrangler.json",
+    persist: false,
+    remoteBindings: false,
+  });
+  t.after(() => proxy.dispose());
+  const { DB, MEDIA } = proxy.env;
+  const makeRequest = (headers = {}, envExtras = {}) =>
+    Object.assign(new Request("http://localhost/test", { headers }), {
+      runtime: {
+        cloudflare: {
+          env: {
+            DB,
+            MEDIA,
+            BLOG_VIEWER_KEY: "secret-garden-key",
+            MEDIA_PUBLIC_BASE_URL: "https://img.majorasuka.top",
+            ...envExtras,
+          },
+        },
+      },
+    });
+
+  for (const file of ["0001_blog_posts.sql", "0003_blog_visibility.sql"]) {
+    const migration = await readFile(new URL(`../d1/migrations/${file}`, import.meta.url), "utf8");
+    await DB.batch(
+      migration
+        .split(";")
+        .filter((sql) => sql.trim())
+        .map((sql) => DB.prepare(sql)),
+    );
+  }
+
+  const pub = await saveBlogPost(
+    { title: "Public Post", date: "2027-01-01", category: "生活随笔", markdown: "公开正文" },
+    makeRequest(),
+  );
+  const priv = await saveBlogPost(
+    {
+      title: "Private Post",
+      date: "2027-01-02",
+      category: "生活随笔",
+      visibility: "private",
+      markdown: "私密正文",
+    },
+    makeRequest(),
+  );
+  assert.equal(pub.visibility, "public");
+  assert.equal(priv.visibility, "private");
+
+  // Unauthenticated reads only see public posts and do not leak private neighbors.
+  assert.deepEqual(
+    (await listBlogIndex(makeRequest(), false)).map((p) => p.slug),
+    [pub.slug],
+  );
+  assert.equal(await getBlogArticle(priv.slug, makeRequest(), false), null);
+  assert.equal((await getBlogArticle(pub.slug, makeRequest(), false)).prev, null);
+
+  // Authorized / admin reads see both posts.
+  assert.deepEqual(
+    (await listBlogIndex(makeRequest(), true)).map((p) => p.slug),
+    [priv.slug, pub.slug],
+  );
+  assert.equal((await getBlogArticle(priv.slug, makeRequest(), true)).post.visibility, "private");
+  assert.equal((await listAdminPosts(makeRequest())).length, 2);
+
+  // Private media always returns same-origin /media/private/... and requires viewer/admin auth.
+  const pngFile = new File([SAMPLE_PNG], "secret.png", { type: "image/png" });
+  const privImg = await uploadBlogImage(
+    pngFile,
+    makeRequest(),
+    new Date("2027-01-15T00:00:00Z"),
+    { visibility: "private" },
+  );
+  assert.match(privImg.key, /^private\/blog\/2027\/01\/[a-z0-9]+\.png$/);
+  assert.equal(privImg.url, `/media/${privImg.key}`);
+
+  const unauthImgRes = await getBlogMediaResponse(privImg.key, makeRequest(), "GET");
+  assert.equal(unauthImgRes.status, 404);
+  assert.equal(unauthImgRes.headers.get("cache-control"), "no-store");
+
+  const rawCookie = await createBlogViewerCookie(makeRequest());
+  assert.ok(rawCookie);
+  const cookieHeader = rawCookie.split(";")[0];
+  const authImgRes = await getBlogMediaResponse(
+    privImg.key,
+    makeRequest({ cookie: cookieHeader }),
+    "GET",
+  );
+  assert.equal(authImgRes.status, 200);
+  assert.match(authImgRes.headers.get("cache-control") ?? "", /^private/);
+  assert.equal(authImgRes.headers.get("vary"), "cookie");
+});
+
+test("Markdown math parser handles block and inline LaTeX safely", () => {
+  const md = [
+    "单行公式：",
+    "$$ E = mc^2 $$",
+    "多行公式：",
+    "$$",
+    "\\int_0^1 x^2 \\, dx = \\frac{1}{3}",
+    "$$",
+    "结尾段落。",
+  ].join("\n");
+
+  const blocks = parseMarkdownToBlocks(md);
+  assert.deepEqual(blocks, [
+    { type: "paragraph", text: "单行公式：" },
+    { type: "math", content: "E = mc^2" },
+    { type: "paragraph", text: "多行公式：" },
+    { type: "math", content: "\\int_0^1 x^2 \\, dx = \\frac{1}{3}" },
+    { type: "paragraph", text: "结尾段落。" },
+  ]);
+
+  assert.deepEqual(tokenizeInlineMath("满足 $a^2 + b^2 = c^2$ 即可"), [
+    { type: "text", text: "满足 " },
+    { type: "math", content: "a^2 + b^2 = c^2" },
+    { type: "text", text: " 即可" },
+  ]);
+  assert.deepEqual(tokenizeInlineMath("价格 $5 and $10 不变"), [
+    { type: "text", text: "价格 $5 and $10 不变" },
+  ]);
+  assert.deepEqual(tokenizeInlineMath("转义 \\$x$ 和代码 `$y$`"), [
+    { type: "text", text: "转义 $x$ 和代码 `$y$`" },
+  ]);
 });

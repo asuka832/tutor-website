@@ -23,6 +23,7 @@ import { Route as ApiBlogAdminCategoriesRouteImport } from './routes/api/blog/ad
 import { Route as ApiBlogAdminImagesRouteImport } from './routes/api/blog/admin/images'
 import { Route as ApiBlogAdminPostsRouteImport } from './routes/api/blog/admin/posts'
 import { Route as ApiBlogPostsSlugRouteImport } from './routes/api/blog/posts.$slug'
+import { Route as ApiBlogViewerSessionRouteImport } from './routes/api/blog/viewer/session'
 import { Route as ApiTutoringAdminBookingsRouteImport } from './routes/api/tutoring/admin/bookings'
 import { Route as ApiTutoringAdminNotificationsRouteImport } from './routes/api/tutoring/admin/notifications'
 import { Route as ApiTutoringAdminSessionRouteImport } from './routes/api/tutoring/admin/session'
@@ -101,6 +102,11 @@ const ApiBlogPostsSlugRoute = ApiBlogPostsSlugRouteImport.update({
   path: '/$slug',
   getParentRoute: () => ApiBlogPostsRoute,
 } as any)
+const ApiBlogViewerSessionRoute = ApiBlogViewerSessionRouteImport.update({
+  id: '/api/blog/viewer/session',
+  path: '/api/blog/viewer/session',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTutoringAdminBookingsRoute =
   ApiTutoringAdminBookingsRouteImport.update({
     id: '/api/tutoring/admin/bookings',
@@ -156,6 +162,7 @@ export interface FileRoutesByFullPath {
   '/api/blog/admin/images': typeof ApiBlogAdminImagesRoute
   '/api/blog/admin/posts': typeof ApiBlogAdminPostsRouteWithChildren
   '/api/blog/posts/$slug': typeof ApiBlogPostsSlugRoute
+  '/api/blog/viewer/session': typeof ApiBlogViewerSessionRoute
   '/api/tutoring/admin/bookings': typeof ApiTutoringAdminBookingsRouteWithChildren
   '/api/tutoring/admin/notifications': typeof ApiTutoringAdminNotificationsRoute
   '/api/tutoring/admin/session': typeof ApiTutoringAdminSessionRoute
@@ -179,6 +186,7 @@ export interface FileRoutesByTo {
   '/api/blog/admin/images': typeof ApiBlogAdminImagesRoute
   '/api/blog/admin/posts': typeof ApiBlogAdminPostsRouteWithChildren
   '/api/blog/posts/$slug': typeof ApiBlogPostsSlugRoute
+  '/api/blog/viewer/session': typeof ApiBlogViewerSessionRoute
   '/api/tutoring/admin/bookings': typeof ApiTutoringAdminBookingsRouteWithChildren
   '/api/tutoring/admin/notifications': typeof ApiTutoringAdminNotificationsRoute
   '/api/tutoring/admin/session': typeof ApiTutoringAdminSessionRoute
@@ -203,6 +211,7 @@ export interface FileRoutesById {
   '/api/blog/admin/images': typeof ApiBlogAdminImagesRoute
   '/api/blog/admin/posts': typeof ApiBlogAdminPostsRouteWithChildren
   '/api/blog/posts/$slug': typeof ApiBlogPostsSlugRoute
+  '/api/blog/viewer/session': typeof ApiBlogViewerSessionRoute
   '/api/tutoring/admin/bookings': typeof ApiTutoringAdminBookingsRouteWithChildren
   '/api/tutoring/admin/notifications': typeof ApiTutoringAdminNotificationsRoute
   '/api/tutoring/admin/session': typeof ApiTutoringAdminSessionRoute
@@ -228,6 +237,7 @@ export interface FileRouteTypes {
     | '/api/blog/admin/images'
     | '/api/blog/admin/posts'
     | '/api/blog/posts/$slug'
+    | '/api/blog/viewer/session'
     | '/api/tutoring/admin/bookings'
     | '/api/tutoring/admin/notifications'
     | '/api/tutoring/admin/session'
@@ -251,6 +261,7 @@ export interface FileRouteTypes {
     | '/api/blog/admin/images'
     | '/api/blog/admin/posts'
     | '/api/blog/posts/$slug'
+    | '/api/blog/viewer/session'
     | '/api/tutoring/admin/bookings'
     | '/api/tutoring/admin/notifications'
     | '/api/tutoring/admin/session'
@@ -274,6 +285,7 @@ export interface FileRouteTypes {
     | '/api/blog/admin/images'
     | '/api/blog/admin/posts'
     | '/api/blog/posts/$slug'
+    | '/api/blog/viewer/session'
     | '/api/tutoring/admin/bookings'
     | '/api/tutoring/admin/notifications'
     | '/api/tutoring/admin/session'
@@ -297,6 +309,7 @@ export interface RootRouteChildren {
   ApiBlogAdminCategoriesRoute: typeof ApiBlogAdminCategoriesRoute
   ApiBlogAdminImagesRoute: typeof ApiBlogAdminImagesRoute
   ApiBlogAdminPostsRoute: typeof ApiBlogAdminPostsRouteWithChildren
+  ApiBlogViewerSessionRoute: typeof ApiBlogViewerSessionRoute
   ApiTutoringAdminBookingsRoute: typeof ApiTutoringAdminBookingsRouteWithChildren
   ApiTutoringAdminNotificationsRoute: typeof ApiTutoringAdminNotificationsRoute
   ApiTutoringAdminSessionRoute: typeof ApiTutoringAdminSessionRoute
@@ -404,6 +417,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBlogPostsSlugRouteImport
       parentRoute: typeof ApiBlogPostsRoute
     }
+    '/api/blog/viewer/session': {
+      id: '/api/blog/viewer/session'
+      path: '/api/blog/viewer/session'
+      fullPath: '/api/blog/viewer/session'
+      preLoaderRoute: typeof ApiBlogViewerSessionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/tutoring/admin/bookings': {
       id: '/api/tutoring/admin/bookings'
       path: '/api/tutoring/admin/bookings'
@@ -508,6 +528,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBlogAdminCategoriesRoute: ApiBlogAdminCategoriesRoute,
   ApiBlogAdminImagesRoute: ApiBlogAdminImagesRoute,
   ApiBlogAdminPostsRoute: ApiBlogAdminPostsRouteWithChildren,
+  ApiBlogViewerSessionRoute: ApiBlogViewerSessionRoute,
   ApiTutoringAdminBookingsRoute: ApiTutoringAdminBookingsRouteWithChildren,
   ApiTutoringAdminNotificationsRoute: ApiTutoringAdminNotificationsRoute,
   ApiTutoringAdminSessionRoute: ApiTutoringAdminSessionRoute,

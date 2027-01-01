@@ -6,7 +6,10 @@ export const loadBlogIndex = createIsomorphicFn()
   .server(async () => {
     const { getRequest } = await import("@tanstack/react-start/server");
     const { listBlogIndex } = await import("@/lib/blog-store.server");
-    return listBlogIndex(getRequest());
+    const { verifyViewerRequest } = await import("@/lib/blog-viewer-auth.server");
+    const request = getRequest();
+    const includePrivate = await verifyViewerRequest(request);
+    return listBlogIndex(request, includePrivate);
   })
   .client(async (): Promise<BlogPostSummary[]> => {
     const response = await fetch("/api/blog/posts?view=index", { cache: "no-store" });
@@ -18,7 +21,10 @@ export const loadBlogArticle = createIsomorphicFn()
   .server(async (slug: string) => {
     const { getRequest } = await import("@tanstack/react-start/server");
     const { getBlogArticle } = await import("@/lib/blog-store.server");
-    return getBlogArticle(slug, getRequest());
+    const { verifyViewerRequest } = await import("@/lib/blog-viewer-auth.server");
+    const request = getRequest();
+    const includePrivate = await verifyViewerRequest(request);
+    return getBlogArticle(slug, request, includePrivate);
   })
   .client(async (slug: string): Promise<BlogArticle | null> => {
     const response = await fetch(`/api/blog/posts/${encodeURIComponent(slug)}`, {

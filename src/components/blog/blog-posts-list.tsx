@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Search, X } from "lucide-react";
+import { Lock, Search, X } from "lucide-react";
 import type { BlogCategory, BlogPostSummary } from "@/lib/blog-content";
 import {
   blogStrings,
@@ -166,6 +166,12 @@ export function BlogPostsList({ blogPosts }: { blogPosts: BlogPostSummary[] }) {
                       >
                         <span className="min-w-0 text-[16px] leading-snug text-[var(--fg-heading)] opacity-80 transition-opacity duration-150 group-hover:opacity-100">
                           {post.title}
+                          {post.visibility === "private" ? (
+                            <Lock
+                              aria-label={locale === "zh" ? "私密" : "Private"}
+                              className="ml-1.5 inline-block size-3 -translate-y-px text-[var(--fg-muted)] opacity-60"
+                            />
+                          ) : null}
                         </span>
 
                         <span className="flex shrink-0 items-center gap-2.5 font-mono text-xs text-[var(--fg-muted)] tabular-nums">

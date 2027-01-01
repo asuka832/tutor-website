@@ -11,7 +11,9 @@ export const Route = createFileRoute("/api/blog/posts/$slug")({
       GET: async ({ params, request }) => {
         try {
           const { getBlogArticle } = await import("@/lib/blog-store.server");
-          const article = await getBlogArticle(params.slug, request);
+          const { verifyViewerRequest } = await import("@/lib/blog-viewer-auth.server");
+          const includePrivate = await verifyViewerRequest(request);
+          const article = await getBlogArticle(params.slug, request, includePrivate);
           if (!article) {
             return new Response(JSON.stringify({ error: "未找到该文章" }), {
               status: 404,

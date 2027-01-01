@@ -1,5 +1,7 @@
 export type BlogCategory = string;
 
+export type BlogVisibility = "public" | "private";
+
 export type BlogPostBlock =
   | { type: "heading"; text: string }
   | { type: "paragraph"; text: string }
@@ -7,6 +9,7 @@ export type BlogPostBlock =
   | { type: "list"; items: string[] }
   | { type: "callout"; title?: string; body: string }
   | { type: "code"; language?: string; content: string }
+  | { type: "math"; content: string }
   | { type: "image"; src: string; alt: string; caption?: string };
 
 export type BlogPost = {
@@ -16,6 +19,7 @@ export type BlogPost = {
   year: string;
   monthDay: string;
   category: BlogCategory;
+  visibility?: BlogVisibility;
   tags: string[];
   readingTime: string;
   summary: string;

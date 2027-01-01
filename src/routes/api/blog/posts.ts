@@ -11,10 +11,12 @@ export const Route = createFileRoute("/api/blog/posts")({
       GET: async ({ request }) => {
         try {
           const { listBlogIndex, listBlogPosts } = await import("@/lib/blog-store.server");
+          const { verifyViewerRequest } = await import("@/lib/blog-viewer-auth.server");
+          const includePrivate = await verifyViewerRequest(request);
           const posts =
             new URL(request.url).searchParams.get("view") === "index"
-              ? await listBlogIndex(request)
-              : await listBlogPosts(request);
+              ? await listBlogIndex(request, includePrivate)
+              : await listBlogPosts(request, includePrivate);
           return new Response(JSON.stringify({ posts }), {
             status: 200,
             headers: JSON_HEADERS,

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Lock } from "lucide-react";
 import { blogIdentity, type BlogPostSummary } from "@/lib/blog-content";
 import { blogStrings, formatCategory, useBlogLocale } from "@/lib/blog-i18n";
 import { profile } from "@/lib/content";
@@ -87,6 +87,12 @@ export function BlogHome({ blogPosts }: { blogPosts: BlogPostSummary[] }) {
               >
                 <span className="min-w-0 text-[15.5px] leading-snug text-[var(--fg-heading)] opacity-80 transition-opacity duration-150 group-hover:opacity-100">
                   {post.title}
+                  {post.visibility === "private" ? (
+                    <Lock
+                      aria-label={locale === "zh" ? "私密" : "Private"}
+                      className="ml-1.5 inline-block size-3 -translate-y-px text-[var(--fg-muted)] opacity-60"
+                    />
+                  ) : null}
                 </span>
 
                 <span className="flex shrink-0 items-center gap-2.5 font-mono text-xs text-[var(--fg-muted)] tabular-nums">

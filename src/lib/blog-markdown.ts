@@ -105,6 +105,37 @@ export function parseMarkdownToBlocks(markdown: string): BlogPostBlock[] {
       continue;
     }
 
+    // Block math: single-line `$$ E = mc^2 $$` or multi-line `$$\n...\n$$`
+    if (trimmed.startsWith("$$")) {
+      const singleLineMatch = trimmed.match(/^\$\$([\s\S]+?)\$\$$/);
+      if (singleLineMatch) {
+        const content = singleLineMatch[1].trim();
+        if (content) blocks.push({ type: "math", content });
+        i += 1;
+        continue;
+      }
+      const mathLines: string[] = [];
+      const firstRest = trimmed.slice(2).trim();
+      if (firstRest) mathLines.push(firstRest);
+      i += 1;
+      while (i < lines.length) {
+        const line = lines[i];
+        const t = line.trim();
+        const closeIdx = t.indexOf("$$");
+        if (closeIdx !== -1) {
+          const beforeClose = t.slice(0, closeIdx).trim();
+          if (beforeClose) mathLines.push(beforeClose);
+          i += 1;
+          break;
+        }
+        mathLines.push(line);
+        i += 1;
+      }
+      const content = mathLines.join("\n").trim();
+      if (content) blocks.push({ type: "math", content });
+      continue;
+    }
+
     // Heading (#, ##, ###)
     const headingMatch = trimmed.match(/^#{1,3}\s+(.+)$/);
     if (headingMatch) {
@@ -171,6 +202,7 @@ export function parseMarkdownToBlocks(markdown: string): BlogPostBlock[] {
       if (
         !t ||
         t.startsWith("```") ||
+        t.startsWith("$$") ||
         /^#{1,3}\s+/.test(t) ||
         t.startsWith(">") ||
         /^[-*+]\s+/.test(t) ||
@@ -216,6 +248,99 @@ export function extractSummary(markdown: string, maxLen = 72): string {
   const clean = text.replace(/\s+/g, " ").trim();
   if (clean.length <= maxLen) return clean;
   return `${clean.slice(0, maxLen).trim()}…`;
+}
+
+export type InlineMathSegment = { type: "text"; text: string } | { type: "math"; content: string };
+
+/**
+ * Tokenize inline LaTeX `$ ... $` within plain text while avoiding currency
+ * false-positives (e.g. `$5 and $10`), respecting `\$` escapes and inline `` `code` ``.
+ */
+export function tokenizeInlineMath(input: string): InlineMathSegment[] {
+  if (!input.includes("$")) return [{ type: "text", text: input }];
+
+  const segments: InlineMathSegment[] = [];
+  let textBuf = "";
+  let i = 0;
+
+  const flushText = () => {
+    if (textBuf) {
+      segments.push({ type: "text", text: textBuf });
+      textBuf = "";
+    }
+  };
+
+  while (i < input.length) {
+    const ch = input[i];
+
+    // Escaped dollar sign `\$` -> literal `$`
+    if (ch === "\\" && input[i + 1] === "$") {
+      textBuf += "$";
+      i += 2;
+      continue;
+    }
+
+    // Inline code span `` `...` `` -> pass through untouched
+    if (ch === "`") {
+      const closeTick = input.indexOf("`", i + 1);
+      if (closeTick !== -1) {
+        textBuf += input.slice(i, closeTick + 1);
+        i = closeTick + 1;
+        continue;
+      }
+      textBuf += ch;
+      i += 1;
+      continue;
+    }
+
+    // Potential inline math `$...$` (skip `$$`)
+    if (ch === "$" && input[i + 1] !== "$") {
+      const next = input[i + 1];
+      // Standard pandoc-style boundary: opening `$` must not be followed by whitespace or end
+      if (next && !/\s/.test(next)) {
+        let j = i + 1;
+        let foundClose = -1;
+        while (j < input.length) {
+          if (input[j] === "\\" && input[j + 1] === "$") {
+            j += 2;
+            continue;
+          }
+          if (input[j] === "`") {
+            // Do not cross inline code span boundary
+            break;
+          }
+          if (input[j] === "$") {
+            const prev = input[j - 1];
+            const after = input[j + 1];
+            // Closing `$` must not be preceded by whitespace and not followed by a digit (avoids `$5 and $10`)
+            if (prev && !/\s/.test(prev) && !(after && /\d/.test(after))) {
+              foundClose = j;
+            }
+            break;
+          }
+          j += 1;
+        }
+
+        if (foundClose !== -1) {
+          const expr = input.slice(i + 1, foundClose);
+          // Single-line and non-empty; also avoid matching `$5` followed by `$` only if purely space/digits?
+          // Wait: `$5 and $10` is already rejected because `prev` of second `$` is whitespace (` `).
+          if (expr.length > 0) {
+            flushText();
+            segments.push({ type: "math", content: expr });
+            i = foundClose + 1;
+            continue;
+          }
+        }
+      }
+    }
+
+    textBuf += ch;
+    i += 1;
+  }
+
+  flushText();
+  return segments;
 }
 
 export function makeSlug(rawInput: string | undefined, dateStr: string): string {

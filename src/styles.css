@@ -711,3 +711,18 @@
     transition: none;
   }
 }
+
+/* Monochrome KaTeX math styles for blog digital garden */
+.blog-math-block .katex-display {
+  margin: 0;
+  padding: 0.4rem 0.25rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  color: var(--fg-heading);
+  -webkit-overflow-scrolling: touch;
+}
+
+.blog-math-inline .katex {
+  font-size: 1.02em;
+  color: var(--fg-heading);
+}

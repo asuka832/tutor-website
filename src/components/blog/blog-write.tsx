@@ -23,11 +23,12 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type { BlogCategory, BlogPostRecord } from "@/lib/blog-content";
+import type { BlogCategory, BlogPostRecord, BlogVisibility } from "@/lib/blog-content";
 import { todayString } from "@/lib/blog-date";
 import { compressBlogImage, formatBytes } from "@/lib/blog-image-compress";
 import { parseMarkdownToBlocks } from "@/lib/blog-markdown";
 import { BlogDateRuler } from "./blog-date-ruler";
+import { BlogPhotoStack, groupBlogBlocks } from "./blog-photo-stack";
 import { PostBlockRenderer } from "./blog-post-detail";
 import { cn } from "@/lib/utils";
 
@@ -63,6 +64,7 @@ export function BlogWritePage() {
   const editingSlug = editing?.slug;
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<BlogCategory>("");
+  const [visibility, setVisibility] = useState<BlogVisibility>("public");
   const [tagsText, setTagsText] = useState("");
   const [date, setDate] = useState(todayString);
   const [markdown, setMarkdown] = useState("");
@@ -189,6 +191,7 @@ export function BlogWritePage() {
     setTutoring(undefined);
     setTitle("");
     setCategory(nextCategories[0] ?? "");
+    setVisibility("public");
     setTagsText("");
     setDate(todayString());
     setMarkdown("");
@@ -202,6 +205,7 @@ export function BlogWritePage() {
     setTutoring(post.relatedTutoring);
     setTitle(post.title);
     setCategory(post.category);
+    setVisibility(post.visibility === "private" ? "private" : "public");
     setTagsText(post.tags.join(" "));
     setDate(post.date);
     setMarkdown(post.markdown);
@@ -295,6 +299,7 @@ export function BlogWritePage() {
 
           const form = new FormData();
           form.append("file", compressed.file);
+          form.append("visibility", visibility);
 
           const res = await fetch("/api/blog/admin/images", {
             method: "POST",
@@ -550,6 +555,7 @@ export function BlogWritePage() {
           title: title.trim(),
           date,
           category,
+          visibility,
           tags,
           markdown: markdown.trim(),
         }),
@@ -900,8 +906,40 @@ export function BlogWritePage() {
               ) : null}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <BlogDateRuler value={date} onChange={setDate} container={portalContainer} />
+
+              <div
+                role="group"
+                aria-label="文章可见性"
+                className="inline-flex overflow-hidden rounded-md border border-[var(--border-hairline)] text-xs"
+              >
+                <button
+                  type="button"
+                  onClick={() => setVisibility("public")}
+                  className={cn(
+                    "px-2.5 py-1 transition-colors",
+                    visibility === "public"
+                      ? "bg-[var(--fg-heading)] text-[var(--bg-canvas)]"
+                      : "text-[var(--fg-muted)] hover:text-[var(--fg-heading)]",
+                  )}
+                >
+                  公开
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVisibility("private")}
+                  className={cn(
+                    "inline-flex items-center gap-1 border-l border-[var(--border-hairline)] px-2.5 py-1 transition-colors",
+                    visibility === "private"
+                      ? "bg-[var(--fg-heading)] text-[var(--bg-canvas)]"
+                      : "text-[var(--fg-muted)] hover:text-[var(--fg-heading)]",
+                  )}
+                >
+                  <Lock className="size-3" />
+                  <span>私密</span>
+                </button>
+              </div>
 
               <input
                 ref={fileInputRef}
@@ -1071,7 +1109,13 @@ export function BlogWritePage() {
           {previewMode ? (
             <div className="min-h-[280px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
               {previewBlocks.length > 0 ? (
-                previewBlocks.map((block, idx) => <PostBlockRenderer key={idx} block={block} />)
+                groupBlogBlocks(previewBlocks).map((block, idx) =>
+                  block.type === "image-stack" ? (
+                    <BlogPhotoStack key={idx} images={block.images} />
+                  ) : (
+                    <PostBlockRenderer key={idx} block={block} />
+                  ),
+                )
               ) : (
                 <p className="text-sm text-[var(--fg-subtle)]">正文还是空的…</p>
               )}
@@ -1184,6 +1228,12 @@ export function BlogWritePage() {
                   <div className="min-w-0">
                     <p className="text-[15.5px] font-medium break-words text-[var(--fg-heading)]">
                       {post.title}
+                      {post.visibility === "private" ? (
+                        <Lock
+                          aria-label="私密文章"
+                          className="ml-1.5 inline-block size-3.5 -translate-y-px text-[var(--fg-muted)] opacity-60"
+                        />
+                      ) : null}
                     </p>
                     <p className="mt-0.5 font-mono text-xs text-[var(--fg-muted)]">
                       {post.date} · {post.category} · {post.readingTime}

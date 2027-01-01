@@ -17,6 +17,7 @@ const savePostSchema = z.object({
     .min(1, "请选择或添加文章分类")
     .max(24, "分类名称不超过 24 个字")
     .refine((v) => v !== "全部", "「全部」为系统保留名称"),
+  visibility: z.enum(["public", "private"]).optional(),
   tags: z.array(z.string().max(24)).max(8).optional(),
   summary: z.string().max(240).optional(),
   featured: z.boolean().optional(),

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Check, Copy, Mail, Moon, Sun } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
+import { Check, Copy, Lock, Mail, Moon, Sun, Unlock, X } from "lucide-react";
 import { PlumBackground } from "@/components/blog/plum-background";
 import { MjSignatureLogo } from "@/components/blog/signature-logo";
 import { blogIdentity } from "@/lib/blog-content";
@@ -176,11 +177,111 @@ export function BlogHeader({
 
 export function BlogFooter() {
   const [copied, setCopied] = useState(false);
+  const [viewerUnlocked, setViewerUnlocked] = useState(false);
+  const [unlockOpen, setUnlockOpen] = useState(false);
+  const [viewerKey, setViewerKey] = useState("");
+  const [unlockBusy, setUnlockBusy] = useState(false);
+  const [unlockError, setUnlockError] = useState("");
+  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
+  const footerRef = useRef<HTMLElement | null>(null);
   const { locale } = useBlogLocale();
   const t = blogStrings[locale];
   const navigate = useNavigate();
+  const router = useRouter();
   const tapCountRef = useRef(0);
   const tapTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setPortalContainer(footerRef.current?.closest<HTMLElement>(".blog-garden") ?? null);
+  }, []);
+
+  // Auto-unlock via `?k=<key>` query param and strip `k` from URL bar immediately.
+  useEffect(() => {
+    let cancelled = false;
+    const params = new URLSearchParams(window.location.search);
+    const keyFromUrl = params.get("k");
+
+    if (keyFromUrl) {
+      params.delete("k");
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+      window.history.replaceState(window.history.state, "", nextUrl);
+
+      fetch("/api/blog/viewer/session", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ key: keyFromUrl }),
+      })
+        .then((res) => (res.ok ? res.json() : { unlocked: false }))
+        .then((data: { unlocked?: boolean }) => {
+          if (cancelled) return;
+          if (data.unlocked) {
+            setViewerUnlocked(true);
+            void router.invalidate();
+          }
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    fetch("/api/blog/viewer/session", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : { unlocked: false }))
+      .then((data: { unlocked?: boolean }) => {
+        if (!cancelled) setViewerUnlocked(Boolean(data.unlocked));
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
+
+  async function handleUnlockSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!viewerKey.trim() || unlockBusy) return;
+    setUnlockBusy(true);
+    setUnlockError("");
+    try {
+      const res = await fetch("/api/blog/viewer/session", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ key: viewerKey.trim() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        unlocked?: boolean;
+        error?: string;
+      };
+      if (res.ok && data.unlocked) {
+        setViewerKey("");
+        setViewerUnlocked(true);
+        setUnlockOpen(false);
+        void router.invalidate();
+      } else {
+        setUnlockError(data.error ?? (locale === "zh" ? "暗号不正确" : "Invalid key"));
+      }
+    } catch {
+      setUnlockError(locale === "zh" ? "网络异常，请重试" : "Network error");
+    } finally {
+      setUnlockBusy(false);
+    }
+  }
+
+  async function handleRelock() {
+    if (unlockBusy) return;
+    setUnlockBusy(true);
+    try {
+      await fetch("/api/blog/viewer/session", { method: "DELETE" });
+      setViewerUnlocked(false);
+      setUnlockOpen(false);
+      void router.invalidate();
+    } catch {
+      /* ignore relock errors */
+    } finally {
+      setUnlockBusy(false);
+    }
+  }
 
   function handleSecretEntry() {
     tapCountRef.current += 1;
@@ -206,7 +307,7 @@ export function BlogFooter() {
   }
 
   return (
-    <footer className="relative z-10 py-10">
+    <footer ref={footerRef} className="relative z-10 py-10">
       <div className="mx-auto flex max-w-[680px] flex-col items-start justify-between gap-3 px-6 text-xs text-[var(--fg-muted)] sm:flex-row sm:items-center">
         <p
           onClick={handleSecretEntry}
@@ -246,8 +347,129 @@ export function BlogFooter() {
           >
             {t.footerTutoring}
           </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setUnlockError("");
+              setUnlockOpen(true);
+            }}
+            aria-label={
+              viewerUnlocked
+                ? locale === "zh"
+                  ? "已解锁私密内容"
+                  : "Private posts unlocked"
+                : locale === "zh"
+                  ? "输入暗号"
+                  : "Unlock private posts"
+            }
+            title={
+              viewerUnlocked
+                ? locale === "zh"
+                  ? "已解锁（点击管理）"
+                  : "Unlocked"
+                : locale === "zh"
+                  ? "暗号"
+                  : "Key"
+            }
+            className="inline-flex items-center justify-center opacity-25 transition-opacity hover:opacity-80"
+          >
+            {viewerUnlocked ? (
+              <Unlock className="size-3" strokeWidth={1.6} />
+            ) : (
+              <Lock className="size-3" strokeWidth={1.6} />
+            )}
+          </button>
         </div>
       </div>
+
+      <Dialog.Root open={unlockOpen} onOpenChange={setUnlockOpen}>
+        <Dialog.Portal container={portalContainer ?? undefined}>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+          <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-[340px] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-5 text-[var(--fg-body)] shadow-[0_24px_60px_-16px_rgba(0,0,0,0.32)] focus:outline-none">
+            <div className="flex items-center justify-between gap-2">
+              <Dialog.Title className="flex items-center gap-2 text-sm font-medium text-[var(--fg-heading)]">
+                {viewerUnlocked ? (
+                  <Unlock className="size-3.5 opacity-70" />
+                ) : (
+                  <Lock className="size-3.5 opacity-70" />
+                )}
+                <span>
+                  {viewerUnlocked
+                    ? locale === "zh"
+                      ? "已解锁"
+                      : "Unlocked"
+                    : locale === "zh"
+                      ? "暗号"
+                      : "Passphrase"}
+                </span>
+              </Dialog.Title>
+              <Dialog.Close
+                aria-label="关闭"
+                className="text-[var(--fg-muted)] transition-colors hover:text-[var(--fg-heading)]"
+              >
+                <X className="size-4" />
+              </Dialog.Close>
+            </div>
+
+            {viewerUnlocked ? (
+              <div className="mt-4 space-y-4">
+                <Dialog.Description className="text-xs leading-relaxed text-[var(--fg-muted)]">
+                  {locale === "zh"
+                    ? "当前设备可浏览私密文章与私密图片。"
+                    : "Private posts and media are visible on this device."}
+                </Dialog.Description>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={unlockBusy}
+                    onClick={() => void handleRelock()}
+                    className="rounded-md border border-[var(--border-strong)] px-3.5 py-1.5 text-xs text-[var(--fg-heading)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-40"
+                  >
+                    {locale === "zh" ? "重新锁定" : "Lock"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleUnlockSubmit} className="mt-4 space-y-3">
+                <Dialog.Description className="sr-only">
+                  {locale === "zh" ? "输入暗号以解锁私密文章" : "Enter key to unlock private posts"}
+                </Dialog.Description>
+                <input
+                  type="password"
+                  value={viewerKey}
+                  onChange={(e) => {
+                    setViewerKey(e.target.value);
+                    if (unlockError) setUnlockError("");
+                  }}
+                  placeholder={locale === "zh" ? "输入暗号…" : "Enter key…"}
+                  autoFocus
+                  className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--fg-heading)] placeholder:text-[var(--fg-subtle)] focus:border-[var(--fg-heading)] focus:outline-none"
+                />
+                {unlockError ? (
+                  <p role="alert" className="text-xs text-[var(--danger-fg)]">
+                    {unlockError}
+                  </p>
+                ) : null}
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={unlockBusy || !viewerKey.trim()}
+                    className="rounded-md bg-[var(--fg-heading)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)] transition-opacity hover:opacity-90 disabled:opacity-40"
+                  >
+                    {unlockBusy
+                      ? locale === "zh"
+                        ? "验证中…"
+                        : "Checking…"
+                      : locale === "zh"
+                        ? "解锁"
+                        : "Unlock"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </footer>
   );
 }

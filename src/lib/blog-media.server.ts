@@ -52,7 +52,7 @@ export class MediaUploadError extends Error {
   }
 }
 
-const SAFE_MEDIA_KEY_RE = /^blog\/\d{4}\/\d{2}\/[a-z0-9-]+\.(jpg|png|webp|gif|avif)$/;
+const SAFE_MEDIA_KEY_RE = /^(?:private\/)?blog\/\d{4}\/\d{2}\/[a-z0-9-]+\.(jpg|png|webp|gif|avif)$/;
 
 const EXT_TO_MIME: Record<AllowedImageFormat["ext"], AllowedImageFormat["mime"]> = {
   jpg: "image/jpeg",
@@ -64,6 +64,10 @@ const EXT_TO_MIME: Record<AllowedImageFormat["ext"], AllowedImageFormat["mime"]>
 
 export function isSafeMediaKey(key: string): boolean {
   return SAFE_MEDIA_KEY_RE.test(key);
+}
+
+export function isPrivateMediaKey(key: string): boolean {
+  return key.startsWith("private/");
 }
 
 /**
@@ -187,6 +191,7 @@ export async function uploadBlogImage(
   file: Blob & { name?: string },
   request: Request,
   now = new Date(),
+  options?: { visibility?: "public" | "private" },
 ): Promise<UploadedBlogImage> {
   if (!file || typeof file.arrayBuffer !== "function") {
     throw new MediaUploadError("请选择要上传的图片文件", 400);
@@ -215,7 +220,10 @@ export async function uploadBlogImage(
   const year = String(now.getUTCFullYear());
   const month = String(now.getUTCMonth() + 1).padStart(2, "0");
   const id = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
-  const key = `blog/${year}/${month}/${id}.${format.ext}`;
+  const isPrivate = options?.visibility === "private";
+  const key = isPrivate
+    ? `private/blog/${year}/${month}/${id}.${format.ext}`
+    : `blog/${year}/${month}/${id}.${format.ext}`;
 
   const { bucket, publicBase } = await mediaBucket(request);
   const originalName = typeof file.name === "string" ? file.name.slice(0, 120) : "";
@@ -223,14 +231,15 @@ export async function uploadBlogImage(
   await bucket.put(key, buffer, {
     httpMetadata: {
       contentType: format.mime,
-      cacheControl: "public, max-age=31536000, immutable",
+      cacheControl: isPrivate ? "private, max-age=300" : "public, max-age=31536000, immutable",
     },
     ...(originalName ? { customMetadata: { originalName } } : {}),
   });
 
   return {
     key,
-    url: `${publicBase}/${key}`,
+    // Private images MUST go through the same-origin authenticated /media/private/... route.
+    url: isPrivate ? `/media/${key}` : `${publicBase}/${key}`,
     contentType: format.mime,
     size: buffer.byteLength,
     alt: deriveImageAlt(),
@@ -268,6 +277,20 @@ export async function getBlogMediaResponse(
     });
   }
 
+  const isPrivate = isPrivateMediaKey(key);
+  if (isPrivate) {
+    const { verifyViewerRequest } = await import("./blog-viewer-auth.server.ts");
+    if (!(await verifyViewerRequest(request))) {
+      return new Response("Not Found", {
+        status: 404,
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          "cache-control": "no-store",
+        },
+      });
+    }
+  }
+
   const { bucket } = await mediaBucket(request);
   const object = method === "HEAD" ? await bucket.head(key) : await bucket.get(key);
   if (!object) {
@@ -280,9 +303,12 @@ export async function getBlogMediaResponse(
   const etag = object.httpEtag ?? (object.etag ? `"${object.etag}"` : undefined);
   const headers = new Headers({
     "content-type": object.httpMetadata?.contentType ?? inferMimeFromKey(key),
-    "cache-control": object.httpMetadata?.cacheControl ?? "public, max-age=31536000, immutable",
+    "cache-control": isPrivate
+      ? "private, max-age=300"
+      : (object.httpMetadata?.cacheControl ?? "public, max-age=31536000, immutable"),
     "x-content-type-options": "nosniff",
   });
+  if (isPrivate) headers.set("vary", "cookie");
   if (etag) headers.set("etag", etag);
   if (typeof object.size === "number") headers.set("content-length", String(object.size));
 

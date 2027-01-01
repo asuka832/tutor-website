@@ -33,9 +33,12 @@ export const Route = createFileRoute("/api/blog/admin/images")({
           });
         }
 
+        const rawVisibility = form.get("visibility");
+        const visibility = rawVisibility === "private" ? "private" : "public";
+
         const { MediaUploadError, uploadBlogImage } = await import("@/lib/blog-media.server");
         try {
-          const uploaded = await uploadBlogImage(file, request);
+          const uploaded = await uploadBlogImage(file, request, new Date(), { visibility });
           return new Response(JSON.stringify(uploaded), {
             status: 201,
             headers: JSON_HEADERS,

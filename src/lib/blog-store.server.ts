@@ -4,6 +4,7 @@ import type {
   BlogPost,
   BlogPostRecord,
   BlogPostSummary,
+  BlogVisibility,
 } from "./blog-content.ts";
 import {
   estimateReadingTime,
@@ -18,6 +19,7 @@ type SavePostInput = {
   title: string;
   date?: string;
   category: BlogCategory;
+  visibility?: BlogVisibility;
   tags?: string[];
   summary?: string;
   markdown: string;
@@ -30,6 +32,7 @@ type SummaryRow = {
   title: string;
   date: string;
   category: BlogCategory;
+  visibility: BlogVisibility;
   tags_json: string;
   summary: string;
   reading_time: string;
@@ -74,8 +77,12 @@ async function database(request: Request): Promise<BlogDB> {
 
 const order = "date DESC, created_at DESC, slug ASC";
 const summaryColumns =
-  "slug, title, date, category, tags_json, summary, reading_time, featured, related_tutoring_json";
+  "slug, title, date, category, visibility, tags_json, summary, reading_time, featured, related_tutoring_json";
 const postColumns = `${summaryColumns}, markdown, created_at, updated_at`;
+
+function normalizeVisibility(value: unknown): BlogVisibility {
+  return value === "private" ? "private" : "public";
+}
 
 function metadata(row: SummaryRow) {
   return {
@@ -83,6 +90,7 @@ function metadata(row: SummaryRow) {
     title: row.title,
     date: row.date,
     category: row.category,
+    visibility: normalizeVisibility(row.visibility),
     tags: JSON.parse(row.tags_json) as string[],
     summary: row.summary,
     readingTime: row.reading_time,
@@ -114,41 +122,52 @@ function editRecord(row: PostRow): BlogPostRecord {
   };
 }
 
-async function readRows<T>(request: Request, columns: string): Promise<T[]> {
+async function readRows<T>(
+  request: Request,
+  columns: string,
+  includePrivate = false,
+): Promise<T[]> {
   const db = await database(request);
+  const where = includePrivate ? "" : "WHERE visibility = 'public' ";
   const { results } = await db
-    .prepare(`SELECT ${columns} FROM blog_posts ORDER BY ${order}`)
+    .prepare(`SELECT ${columns} FROM blog_posts ${where}ORDER BY ${order}`)
     .all<T>();
   return results;
 }
 
-export async function listBlogIndex(request: Request) {
-  return (await readRows<SummaryRow>(request, summaryColumns)).map(summary);
+export async function listBlogIndex(request: Request, includePrivate = false) {
+  return (await readRows<SummaryRow>(request, summaryColumns, includePrivate)).map(summary);
 }
 
-export async function listBlogPosts(request: Request) {
-  return (await readRows<PostRow>(request, postColumns)).map(publicPost);
+export async function listBlogPosts(request: Request, includePrivate = false) {
+  return (await readRows<PostRow>(request, postColumns, includePrivate)).map(publicPost);
 }
 
 export async function listAdminPosts(request: Request) {
-  return (await readRows<PostRow>(request, postColumns)).map(editRecord);
+  return (await readRows<PostRow>(request, postColumns, true)).map(editRecord);
 }
 
-export async function getBlogArticle(slug: string, request: Request): Promise<BlogArticle | null> {
+export async function getBlogArticle(
+  slug: string,
+  request: Request,
+  includePrivate = false,
+): Promise<BlogArticle | null> {
   const db = await database(request);
+  const linksFilter = includePrivate ? "" : "WHERE visibility = 'public'";
+  const outerFilter = includePrivate ? "" : "AND p.visibility = 'public'";
   // Compute neighbours in archive order without loading every article body.
   const row = await db
     .prepare(
       `
     WITH links AS (
       SELECT slug, LAG(slug) OVER posts AS newer, LEAD(slug) OVER posts AS older
-      FROM blog_posts WINDOW posts AS (ORDER BY ${order})
+      FROM blog_posts ${linksFilter} WINDOW posts AS (ORDER BY ${order})
     )
     SELECT p.*, n.slug AS prev_slug, n.title AS prev_title, o.slug AS next_slug, o.title AS next_title
     FROM blog_posts p JOIN links l ON p.slug = l.slug
     LEFT JOIN blog_posts n ON l.newer = n.slug
     LEFT JOIN blog_posts o ON l.older = o.slug
-    WHERE p.slug = ?1`,
+    WHERE p.slug = ?1 ${outerFilter}`,
     )
     .bind(slug)
     .first<
@@ -176,6 +195,7 @@ export async function saveBlogPost(
   const date = input.date || now.slice(0, 10);
   const title = input.title.trim();
   const markdown = input.markdown.trim();
+  const visibility = normalizeVisibility(input.visibility);
   const values = [
     title,
     date,
@@ -197,7 +217,8 @@ export async function saveBlogPost(
       UPDATE blog_posts SET title = ?1, date = ?2, category = ?3, tags_json = ?4,
         summary = ?5, markdown = ?6, reading_time = CASE WHEN markdown = ?6 THEN reading_time ELSE ?7 END,
         updated_at = ?8, featured = COALESCE(?9, featured),
-        related_tutoring_json = CASE WHEN ?10 THEN ?11 ELSE related_tutoring_json END
+        related_tutoring_json = CASE WHEN ?10 THEN ?11 ELSE related_tutoring_json END,
+        visibility = COALESCE(?14, visibility)
       WHERE slug = ?12 AND (?13 IS NULL OR updated_at = ?13)
       RETURNING ${postColumns}`,
       )
@@ -208,6 +229,7 @@ export async function saveBlogPost(
         tutoring,
         input.slug,
         input.updatedAt ?? null,
+        input.visibility === undefined ? null : visibility,
       )
       .first<PostRow>();
     return row && editRecord(row);
@@ -217,10 +239,11 @@ export async function saveBlogPost(
   const slug = makeSlug(title, date);
   const insert = db.prepare(`
     INSERT INTO blog_posts (title, date, category, tags_json, summary, markdown, reading_time,
-      created_at, updated_at, featured, related_tutoring_json, slug)
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9, ?10, ?11)
+      created_at, updated_at, featured, related_tutoring_json, visibility, slug)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9, ?10, ?11, ?12)
     ON CONFLICT(slug) DO NOTHING RETURNING ${postColumns}`);
-  const create = (key: string) => insert.bind(...values, featured, tutoring, key).first<PostRow>();
+  const create = (key: string) =>
+    insert.bind(...values, featured, tutoring, visibility, key).first<PostRow>();
   const row = (await create(slug)) ?? (await create(`${slug}-${crypto.randomUUID().slice(0, 8)}`));
   return row && editRecord(row);
 }

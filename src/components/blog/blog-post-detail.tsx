@@ -1,13 +1,46 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, ArrowUpRight, ImageOff, X } from "lucide-react";
+import katex from "katex";
+import "katex/dist/katex.min.css";
+import { ArrowLeft, ArrowRight, ArrowUpRight, ImageOff, Lock, X } from "lucide-react";
 import type { BlogArticle, BlogPostBlock } from "@/lib/blog-content";
+import { tokenizeInlineMath } from "@/lib/blog-markdown";
 import {
   blogStrings,
   formatCategory,
   formatReadingTime,
   useBlogLocale,
 } from "@/lib/blog-i18n";
+import { BlogPhotoStack, groupBlogBlocks } from "./blog-photo-stack";
+
+function renderKatex(expr: string, displayMode: boolean): string {
+  return katex.renderToString(expr, {
+    throwOnError: false,
+    displayMode,
+  });
+}
+
+function InlineMathText({ text }: { text: string }) {
+  const segments = tokenizeInlineMath(text);
+  if (segments.length === 1 && segments[0].type === "text") {
+    return <>{segments[0].text}</>;
+  }
+  return (
+    <>
+      {segments.map((seg, idx) =>
+        seg.type === "math" ? (
+          <span
+            key={idx}
+            className="blog-math-inline"
+            dangerouslySetInnerHTML={{ __html: renderKatex(seg.content, false) }}
+          />
+        ) : (
+          <span key={idx}>{seg.text}</span>
+        ),
+      )}
+    </>
+  );
+}
 
 function PostImageBlock({
   block,
@@ -106,7 +139,7 @@ export function PostBlockRenderer({ block }: { block: BlogPostBlock }) {
   if (block.type === "heading") {
     return (
       <h2 className="mt-10 mb-4 text-lg font-semibold tracking-tight text-[var(--fg-heading)] sm:text-xl">
-        {block.text}
+        <InlineMathText text={block.text} />
       </h2>
     );
   }
@@ -114,7 +147,7 @@ export function PostBlockRenderer({ block }: { block: BlogPostBlock }) {
   if (block.type === "paragraph") {
     return (
       <p className="my-4 text-[15.5px] leading-[1.9] text-[var(--fg-body)]">
-        {block.text}
+        <InlineMathText text={block.text} />
       </p>
     );
   }
@@ -123,10 +156,21 @@ export function PostBlockRenderer({ block }: { block: BlogPostBlock }) {
     return <PostImageBlock block={block} />;
   }
 
+  if (block.type === "math") {
+    return (
+      <div
+        className="blog-math-block my-6 overflow-x-auto text-[var(--fg-heading)]"
+        dangerouslySetInnerHTML={{ __html: renderKatex(block.content, true) }}
+      />
+    );
+  }
+
   if (block.type === "quote") {
     return (
       <blockquote className="my-6 border-l-2 border-[var(--border-strong)] pl-4 text-[15px] leading-[1.85] text-[var(--fg-heading)]/90 italic">
-        <p>{block.text}</p>
+        <p>
+          <InlineMathText text={block.text} />
+        </p>
         {block.cite ? (
           <footer className="mt-2 not-italic text-xs text-[var(--fg-muted)]">
             —— {block.cite}
@@ -141,7 +185,7 @@ export function PostBlockRenderer({ block }: { block: BlogPostBlock }) {
       <ul className="my-5 space-y-2 pl-5 text-[15px] leading-[1.85] text-[var(--fg-body)]">
         {block.items.map((item, index) => (
           <li key={index} className="list-disc marker:text-[var(--fg-subtle)]">
-            {item}
+            <InlineMathText text={item} />
           </li>
         ))}
       </ul>
@@ -153,11 +197,11 @@ export function PostBlockRenderer({ block }: { block: BlogPostBlock }) {
       <aside className="my-7 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-4">
         {block.title ? (
           <p className="text-sm font-medium text-[var(--fg-heading)]">
-            {block.title}
+            <InlineMathText text={block.title} />
           </p>
         ) : null}
         <p className="mt-1.5 text-sm leading-[1.85] text-[var(--fg-muted)]">
-          {block.body}
+          <InlineMathText text={block.body} />
         </p>
       </aside>
     );
@@ -206,11 +250,18 @@ export function BlogPostDetail({ slug, article }: { slug: string; article: BlogA
   }
 
   const { post, prev, next } = article;
+  const groupedBlocks = groupBlogBlocks(post.blocks);
   return (
     <article className="mx-auto max-w-[680px] px-6 pt-12 pb-24 sm:pt-16">
       <header className="border-b border-[var(--border-hairline)] pb-8">
         <h1 className="text-2xl leading-[1.35] font-bold tracking-tight text-[var(--fg-heading)] sm:text-[2rem]">
           {post.title}
+          {post.visibility === "private" ? (
+            <Lock
+              aria-label={locale === "zh" ? "私密文章" : "Private post"}
+              className="ml-2 inline-block size-4 -translate-y-0.5 text-[var(--fg-muted)] opacity-60"
+            />
+          ) : null}
         </h1>
 
         <div className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-xs text-[var(--fg-muted)] tabular-nums">
@@ -238,9 +289,13 @@ export function BlogPostDetail({ slug, article }: { slug: string; article: BlogA
       </header>
 
       <div className="pt-4">
-        {post.blocks.map((block, idx) => (
-          <PostBlockRenderer key={idx} block={block} />
-        ))}
+        {groupedBlocks.map((block, idx) =>
+          block.type === "image-stack" ? (
+            <BlogPhotoStack key={idx} images={block.images} />
+          ) : (
+            <PostBlockRenderer key={idx} block={block} />
+          ),
+        )}
       </div>
 
       {post.relatedTutoring ? (

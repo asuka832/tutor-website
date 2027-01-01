@@ -7,6 +7,7 @@ import {
   type DragEvent,
   type FormEvent,
 } from "react";
+import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowUpRight,
@@ -48,6 +49,9 @@ export function BlogWritePage() {
   const [loadingPosts, setLoadingPosts] = useState(false);
   const [listError, setListError] = useState("");
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<BlogPostRecord | null>(null);
+  const [deleteError, setDeleteError] = useState("");
+  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
 
   // Composer fields
   const [editing, setEditing] = useState<BlogPostRecord | null>(null);
@@ -71,10 +75,15 @@ export function BlogWritePage() {
     slug?: string;
   } | null>(null);
 
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const listRequest = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    setPortalContainer(rootRef.current?.closest<HTMLElement>(".blog-garden") ?? null);
+  }, [authState]);
 
   async function loadPosts() {
     listRequest.current?.abort();
@@ -148,6 +157,8 @@ export function BlogWritePage() {
   async function handleLogout() {
     listRequest.current?.abort();
     await fetch("/api/tutoring/admin/session", { method: "DELETE" }).catch(() => {});
+    setPendingDelete(null);
+    setDeleteError("");
     setAuthState("guest");
     setPosts([]);
     resetComposer();
@@ -462,29 +473,49 @@ export function BlogWritePage() {
     }
   }
 
-  async function handleDelete(post: BlogPostRecord) {
-    if (deleting || !window.confirm(`确定删除《${post.title}》吗？删除后将无法恢复。`)) return;
+  function requestDelete(post: BlogPostRecord) {
+    if (deleting) return;
+    setDeleteError("");
+    setPendingDelete(post);
+  }
+
+  function closeDeleteDialog() {
+    if (deleting) return;
+    setPendingDelete(null);
+    setDeleteError("");
+  }
+
+  async function confirmDelete() {
+    const post = pendingDelete;
+    if (!post || deleting) return;
     setDeleting(post.slug);
-    setListError("");
+    setDeleteError("");
     try {
       const res = await fetch(`/api/blog/admin/posts/${encodeURIComponent(post.slug)}`, {
         method: "DELETE",
         headers: { "x-post-updated-at": post.updatedAt },
       });
       if (res.status === 401) {
+        setPendingDelete(null);
         setAuthState("guest");
         return;
       }
       if (!res.ok) {
-        setListError(
-          res.status === 409 ? "文章已被修改或删除，请刷新列表。" : "删除失败，请重试。",
-        );
+        if (res.status === 409) {
+          setDeleteError("文章已被修改或删除，已刷新列表。");
+          void loadPosts();
+        } else {
+          const data = (await res.json().catch(() => ({}))) as { error?: string };
+          setDeleteError(data.error ?? "删除失败，请重试。");
+        }
         return;
       }
       setPosts((prev) => prev.filter((p) => p.slug !== post.slug));
       if (editingSlug === post.slug) resetComposer();
+      setPendingDelete(null);
+      setDeleteError("");
     } catch {
-      setListError("网络异常，请刷新列表确认删除结果。");
+      setDeleteError("网络异常，请重试或刷新列表确认结果。");
     } finally {
       setDeleting(null);
     }
@@ -537,7 +568,7 @@ export function BlogWritePage() {
   const previewBlocks = previewMode ? parseMarkdownToBlocks(markdown) : [];
 
   return (
-    <div className="mx-auto max-w-[680px] px-5 pt-8 pb-24 sm:px-6 sm:pt-12">
+    <div ref={rootRef} className="mx-auto max-w-[680px] px-5 pt-8 pb-24 sm:px-6 sm:pt-12">
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
         <div className="flex items-center gap-5">
@@ -933,7 +964,7 @@ export function BlogWritePage() {
                     <Link
                       to="/posts/$slug"
                       params={{ slug: post.slug }}
-                      className="inline-flex items-center gap-0.5 text-[var(--fg-muted)] hover:text-[var(--fg-heading)]"
+                      className="inline-flex min-h-10 items-center gap-0.5 text-[var(--fg-muted)] hover:text-[var(--fg-heading)]"
                     >
                       <span>查看</span>
                       <ArrowUpRight className="size-3" />
@@ -949,8 +980,8 @@ export function BlogWritePage() {
                     <button
                       type="button"
                       disabled={!!deleting}
-                      onClick={() => handleDelete(post)}
-                      className="inline-flex min-h-10 items-center gap-1 text-[var(--fg-muted)] hover:text-red-500"
+                      onClick={() => requestDelete(post)}
+                      className="inline-flex min-h-10 items-center gap-1 text-[var(--fg-muted)] transition-colors hover:text-[var(--danger-fg)]"
                     >
                       <Trash2 className="size-3" />
                       <span>{deleting === post.slug ? "删除中…" : "删除"}</span>
@@ -962,6 +993,84 @@ export function BlogWritePage() {
           )}
         </div>
       )}
+
+      <AlertDialog.Root
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) closeDeleteDialog();
+        }}
+      >
+        <AlertDialog.Portal container={portalContainer ?? undefined}>
+          <AlertDialog.Overlay
+            onClick={closeDeleteDialog}
+            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
+          />
+          <AlertDialog.Content
+            onEscapeKeyDown={(e) => {
+              if (deleting) e.preventDefault();
+            }}
+            className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-[392px] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-5 text-[var(--fg-body)] shadow-[0_24px_60px_-16px_rgba(0,0,0,0.32)] duration-150 focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:p-6"
+          >
+            <div className="flex items-start gap-3.5">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger-fg)]">
+                <Trash2 className="size-4" />
+              </div>
+              <div className="min-w-0">
+                <AlertDialog.Title className="text-[15.5px] font-semibold tracking-tight text-[var(--fg-heading)]">
+                  删除文章
+                </AlertDialog.Title>
+                <AlertDialog.Description className="mt-1 text-[13px] leading-relaxed text-[var(--fg-muted)]">
+                  删除后将从站点永久移除，无法恢复。
+                </AlertDialog.Description>
+              </div>
+            </div>
+
+            {pendingDelete ? (
+              <div className="mt-4 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5">
+                <p className="text-sm font-medium break-words text-[var(--fg-heading)]">
+                  {pendingDelete.title}
+                </p>
+                <p className="mt-0.5 font-mono text-[11px] text-[var(--fg-muted)]">
+                  {pendingDelete.date} · {pendingDelete.category}
+                </p>
+              </div>
+            ) : null}
+
+            {deleteError ? (
+              <p
+                role="alert"
+                className="mt-3 rounded-md border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger-fg)]"
+              >
+                {deleteError}
+              </p>
+            ) : null}
+
+            <div className="mt-5 grid grid-cols-2 gap-2.5 sm:flex sm:justify-end">
+              <AlertDialog.Cancel
+                disabled={!!deleting}
+                className="inline-flex h-10 items-center justify-center rounded-md border border-[var(--border-strong)] bg-transparent px-4 text-sm font-medium text-[var(--fg-heading)] transition-colors hover:bg-[var(--bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fg-heading)]/25 disabled:opacity-40"
+              >
+                取消
+              </AlertDialog.Cancel>
+              <button
+                type="button"
+                disabled={!!deleting}
+                onClick={() => void confirmDelete()}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md bg-[var(--danger-bg)] px-4 text-sm font-medium text-white transition-colors hover:bg-[var(--danger-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--danger-fg)]/40 disabled:opacity-55"
+              >
+                {deleting ? (
+                  <>
+                    <Loader2 className="size-3.5 animate-spin" />
+                    <span>删除中…</span>
+                  </>
+                ) : (
+                  <span>确认删除</span>
+                )}
+              </button>
+            </div>
+          </AlertDialog.Content>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
     </div>
   );
 }

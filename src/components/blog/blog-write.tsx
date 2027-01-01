@@ -24,18 +24,12 @@ import {
   X,
 } from "lucide-react";
 import type { BlogCategory, BlogPostRecord } from "@/lib/blog-content";
+import { todayString } from "@/lib/blog-date";
 import { compressBlogImage, formatBytes } from "@/lib/blog-image-compress";
 import { parseMarkdownToBlocks } from "@/lib/blog-markdown";
+import { BlogDateRuler } from "./blog-date-ruler";
 import { PostBlockRenderer } from "./blog-post-detail";
 import { cn } from "@/lib/utils";
-
-function todayString(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
 
 export function BlogWritePage() {
   const [authState, setAuthState] = useState<"checking" | "guest" | "authed">("checking");
@@ -907,14 +901,7 @@ export function BlogWritePage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                required
-                aria-label="发布日期"
-                className="rounded-md border border-[var(--border-hairline)] bg-transparent px-2 py-1 font-mono text-xs text-[var(--fg-muted)] focus:border-[var(--fg-heading)] focus:text-[var(--fg-heading)] focus:outline-none"
-              />
+              <BlogDateRuler value={date} onChange={setDate} container={portalContainer} />
 
               <input
                 ref={fileInputRef}

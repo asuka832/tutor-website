@@ -1,7 +1,7 @@
 import type { BlogPostBlock } from "@/lib/blog-content";
 
-const IMAGE_LINE_RE =
-  /^!\[([^\]]*)\]\(\s*(?:<([^>]+)>|([^\s)]+))(?:\s+(?:"([^"]*)"|'([^']*)'))?\s*\)$/;
+const IMAGE_TOKEN_RE =
+  /!\[([^\]]*)\]\(\s*(?:<([^>]+)>|([^\s)]+))(?:\s+(?:"([^"]*)"|'([^']*)'))?\s*\)/g;
 
 export function sanitizeImageUrl(raw: string): string | null {
   const url = raw.trim();
@@ -20,21 +20,47 @@ export function sanitizeImageUrl(raw: string): string | null {
   return null;
 }
 
-function parseStandaloneImageLine(
-  trimmed: string,
-): Extract<BlogPostBlock, { type: "image" }> | null {
-  const match = trimmed.match(IMAGE_LINE_RE);
-  if (!match) return null;
-  const src = sanitizeImageUrl(match[2] ?? match[3] ?? "");
-  if (!src) return null;
-  const alt = (match[1] ?? "").trim();
-  const caption = (match[4] ?? match[5])?.trim() || undefined;
-  return {
-    type: "image",
-    src,
-    alt,
-    ...(caption ? { caption } : {}),
-  };
+type LineSegment =
+  | { type: "text"; text: string }
+  | Extract<BlogPostBlock, { type: "image" }>;
+
+/**
+ * Split a line that contains one or more valid Markdown images (standalone or inline)
+ * into ordered text and image segments. Returns null if the line has no valid image.
+ */
+function splitLineWithImages(trimmed: string): LineSegment[] | null {
+  if (!trimmed.includes("![")) return null;
+
+  IMAGE_TOKEN_RE.lastIndex = 0;
+  const segments: LineSegment[] = [];
+  let cursor = 0;
+  let foundValid = false;
+
+  for (const match of trimmed.matchAll(IMAGE_TOKEN_RE)) {
+    const index = match.index ?? 0;
+    const src = sanitizeImageUrl(match[2] ?? match[3] ?? "");
+    if (!src) continue;
+
+    foundValid = true;
+    const before = trimmed.slice(cursor, index).trim();
+    if (before) segments.push({ type: "text", text: before });
+
+    const alt = (match[1] ?? "").trim();
+    const caption = (match[4] ?? match[5])?.trim() || undefined;
+    segments.push({
+      type: "image",
+      src,
+      alt,
+      ...(caption ? { caption } : {}),
+    });
+    cursor = index + match[0].length;
+  }
+
+  if (!foundValid) return null;
+
+  const after = trimmed.slice(cursor).trim();
+  if (after) segments.push({ type: "text", text: after });
+  return segments;
 }
 
 /**
@@ -44,7 +70,7 @@ function parseStandaloneImageLine(
  *   - `>` blockquotes and `> [!NOTE] Title` callouts
  *   - `-` / `*` bullet lists
  *   - fenced ```lang code blocks
- *   - standalone `![alt](url "caption")` images
+ *   - standalone & inline `![alt](url "caption")` images
  *   - blank-line separated paragraphs
  */
 export function parseMarkdownToBlocks(markdown: string): BlogPostBlock[] {
@@ -90,10 +116,16 @@ export function parseMarkdownToBlocks(markdown: string): BlogPostBlock[] {
       continue;
     }
 
-    // Standalone image
-    const imageBlock = parseStandaloneImageLine(trimmed);
-    if (imageBlock) {
-      blocks.push(imageBlock);
+    // Standalone or inline image line
+    const imageSegments = splitLineWithImages(trimmed);
+    if (imageSegments) {
+      for (const seg of imageSegments) {
+        if (seg.type === "image") {
+          blocks.push(seg);
+        } else {
+          blocks.push({ type: "paragraph", text: seg.text });
+        }
+      }
       i += 1;
       continue;
     }
@@ -142,7 +174,7 @@ export function parseMarkdownToBlocks(markdown: string): BlogPostBlock[] {
         /^#{1,3}\s+/.test(t) ||
         t.startsWith(">") ||
         /^[-*+]\s+/.test(t) ||
-        parseStandaloneImageLine(t) !== null
+        splitLineWithImages(t) !== null
       ) {
         break;
       }

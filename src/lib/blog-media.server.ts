@@ -62,9 +62,6 @@ const EXT_TO_MIME: Record<AllowedImageFormat["ext"], AllowedImageFormat["mime"]>
   avif: "image/avif",
 };
 
-const GENERIC_FILENAME_RE =
-  /^(?:img|dsc|pxl|mvimg|screenshot|screen\s*shot|wechatimg|wx_camera|mmexport|pasted\s*image|image|photo|blob|clipboard|unnamed|capture|snipaste|微信图片|截屏|屏幕截图|图片)[\s_-]*\d*$/i;
-
 export function isSafeMediaKey(key: string): boolean {
   return SAFE_MEDIA_KEY_RE.test(key);
 }
@@ -132,16 +129,10 @@ export function detectImageFormat(bytes: Uint8Array): AllowedImageFormat | null 
   return null;
 }
 
-export function deriveImageAlt(filename?: string): string {
-  if (!filename) return "";
-  const stem = filename
-    .replace(/^.*[/\\]/, "")
-    .replace(/\.[^.]+$/, "")
-    .replace(/[\r\n[\]]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (!stem || GENERIC_FILENAME_RE.test(stem)) return "";
-  return stem.slice(0, 80);
+export function deriveImageAlt(): string {
+  // Keep default Markdown alt empty so raw filenames (e.g. figure1.png)
+  // never appear as unintended captions; authors add captions explicitly in ![图注](url).
+  return "";
 }
 
 type MediaEnv = {
@@ -242,7 +233,7 @@ export async function uploadBlogImage(
     url: `${publicBase}/${key}`,
     contentType: format.mime,
     size: buffer.byteLength,
-    alt: deriveImageAlt(originalName),
+    alt: deriveImageAlt(),
   };
 }
 
@@ -303,7 +294,15 @@ export async function getBlogMediaResponse(
     return new Response(null, { status: 200, headers });
   }
 
+  const isDevProxy = Boolean(
+    (globalThis as typeof globalThis & { __blogDevMedia?: BlogMediaBucket }).__blogDevMedia,
+  );
+  // Stream zero-copy on Cloudflare Workers; fall back to arrayBuffer only under Node dev proxy.
   const body =
-    typeof object.arrayBuffer === "function" ? await object.arrayBuffer() : (object.body ?? null);
+    !isDevProxy && object.body
+      ? object.body
+      : typeof object.arrayBuffer === "function"
+        ? await object.arrayBuffer()
+        : (object.body ?? null);
   return new Response(body, { status: 200, headers });
 }

@@ -22,6 +22,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { BlogCategory, BlogPostRecord } from "@/lib/blog-content";
+import { compressBlogImage, formatBytes } from "@/lib/blog-image-compress";
 import { parseMarkdownToBlocks } from "@/lib/blog-markdown";
 import { PostBlockRenderer } from "./blog-post-detail";
 import { cn } from "@/lib/utils";
@@ -229,54 +230,97 @@ export function BlogWritePage() {
     const end = el?.selectionEnd;
 
     setUploadingImages(true);
+    setUploadProgressText(
+      candidates.length > 1 ? `上传中 0/${candidates.length}…` : "压缩并上传中…",
+    );
     setStatusMessage(null);
-    const snippets: string[] = [];
+
+    const orderedSnippets: Array<string | null> = new Array(candidates.length).fill(null);
     const errors: string[] = [];
+    let completed = 0;
+    let totalOriginal = 0;
+    let totalCompressed = 0;
+    let anyCompressed = false;
+    let authExpired = false;
+
+    const CONCURRENCY = Math.min(3, candidates.length);
+    let nextIndex = 0;
+
+    async function worker() {
+      while (!authExpired) {
+        const idx = nextIndex++;
+        if (idx >= candidates.length) return;
+        const rawFile = candidates[idx];
+
+        try {
+          if (rawFile.size > 30 * 1024 * 1024) {
+            errors.push(`「${rawFile.name || "图片"}」体积过大`);
+            continue;
+          }
+
+          const compressed = await compressBlogImage(rawFile);
+          if (compressed.file.size > 10 * 1024 * 1024) {
+            errors.push(`「${rawFile.name || "图片"}」压缩后仍超过 10 MB`);
+            continue;
+          }
+
+          const form = new FormData();
+          form.append("file", compressed.file);
+
+          const res = await fetch("/api/blog/admin/images", {
+            method: "POST",
+            body: form,
+          });
+          if (res.status === 401) {
+            authExpired = true;
+            setAuthState("guest");
+            return;
+          }
+          const data = (await res.json().catch(() => ({}))) as {
+            url?: string;
+            alt?: string;
+            error?: string;
+          };
+          if (!res.ok || !data.url) {
+            errors.push(data.error ?? `「${rawFile.name || "图片"}」上传失败`);
+            continue;
+          }
+
+          totalOriginal += compressed.originalSize;
+          totalCompressed += compressed.compressedSize;
+          if (compressed.didCompress) anyCompressed = true;
+
+          const safeAlt = (data.alt ?? "").replace(/[\r\n[\]]/g, " ").trim();
+          orderedSnippets[idx] = `![${safeAlt}](${data.url})`;
+        } catch {
+          errors.push(`「${rawFile.name || "图片"}」网络异常`);
+        } finally {
+          completed += 1;
+          if (candidates.length > 1) {
+            setUploadProgressText(`上传中 ${completed}/${candidates.length}…`);
+          }
+        }
+      }
+    }
 
     try {
-      for (let idx = 0; idx < candidates.length; idx++) {
-        const file = candidates[idx];
-        setUploadProgressText(
-          candidates.length > 1 ? `上传中 ${idx + 1}/${candidates.length}…` : "上传图片中…",
-        );
+      await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
+      if (authExpired) return;
 
-        if (file.size > 10 * 1024 * 1024) {
-          errors.push(`「${file.name || "图片"}」超过 10 MB`);
-          continue;
-        }
-
-        const form = new FormData();
-        form.append("file", file);
-
-        const res = await fetch("/api/blog/admin/images", {
-          method: "POST",
-          body: form,
-        });
-        if (res.status === 401) {
-          setAuthState("guest");
-          return;
-        }
-        const data = (await res.json().catch(() => ({}))) as {
-          url?: string;
-          alt?: string;
-          error?: string;
-        };
-        if (!res.ok || !data.url) {
-          errors.push(data.error ?? `「${file.name || "图片"}」上传失败`);
-          continue;
-        }
-        const safeAlt = (data.alt ?? "").replace(/[\r\n[\]]/g, " ").trim();
-        snippets.push(`![${safeAlt}](${data.url})`);
-      }
-
+      const snippets = orderedSnippets.filter((s): s is string => s !== null);
       if (snippets.length > 0) {
         insertBlockSnippet(snippets.join("\n\n"), start, end);
       }
 
+      const sizeNote =
+        anyCompressed && totalCompressed < totalOriginal
+          ? `（${formatBytes(totalOriginal)} → ${formatBytes(totalCompressed)}）`
+          : "";
+
       if (errors.length > 0 && snippets.length > 0) {
         setStatusMessage({
           type: "error",
-          text: `已插入 ${snippets.length} 张图片，部分失败：${errors[0]}`,
+          text: `已插入 ${snippets.length} 张图片${sizeNote}，部分失败：${errors[0]}`,
         });
       } else if (errors.length > 0) {
         setStatusMessage({ type: "error", text: errors[0] });
@@ -285,12 +329,10 @@ export function BlogWritePage() {
           type: "ok",
           text:
             snippets.length === 1
-              ? "图片已上传至 R2 并插入正文"
-              : `已上传 ${snippets.length} 张图片并插入正文`,
+              ? `图片已上传并插入正文${sizeNote}`
+              : `已上传 ${snippets.length} 张图片并插入正文${sizeNote}`,
         });
       }
-    } catch {
-      setStatusMessage({ type: "error", text: "网络异常，图片上传失败" });
     } finally {
       setUploadingImages(false);
       setUploadProgressText("");

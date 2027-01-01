@@ -16,5 +16,8 @@
       "binding": "MEDIA",
       "bucket_name": "major-blog-media"
     }
-  ]
+  ],
+  "vars": {
+    "MEDIA_PUBLIC_BASE_URL": "https://img.majorasuka.top"
+  }
 }

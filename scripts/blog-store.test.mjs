@@ -109,24 +109,35 @@ test("R2 blog media uploads, validates magic bytes, and serves immutable images"
   });
   t.after(() => proxy.dispose());
   const { MEDIA } = proxy.env;
-  const makeRequest = (headers = {}) =>
+  const makeRequest = (headers = {}, publicBase = "") =>
     Object.assign(new Request("http://localhost/media/test", { headers }), {
-      runtime: { cloudflare: { env: { MEDIA } } },
+      runtime: {
+        cloudflare: {
+          env: {
+            MEDIA,
+            ...(publicBase ? { MEDIA_PUBLIC_BASE_URL: publicBase } : {}),
+          },
+        },
+      },
     });
 
-  // Upload valid PNG with meaningful filename
-  const pngFile = new File([SAMPLE_PNG], "东湖落日.png", { type: "image/png" });
+  // Upload valid PNG (default alt stays empty so raw filenames never leak into captions)
+  const pngFile = new File([SAMPLE_PNG], "desk.png", { type: "image/png" });
   const uploaded = await uploadBlogImage(pngFile, makeRequest(), new Date("2027-01-15T00:00:00Z"));
   assert.match(uploaded.key, /^blog\/2027\/01\/[a-z0-9]+\.png$/);
   assert.equal(uploaded.url, `/media/${uploaded.key}`);
   assert.equal(uploaded.contentType, "image/png");
   assert.equal(uploaded.size, SAMPLE_PNG.byteLength);
-  assert.equal(uploaded.alt, "东湖落日");
+  assert.equal(uploaded.alt, "");
 
-  // Generic screenshot filename yields empty alt so it doesn't clutter captions
-  const genericFile = new File([SAMPLE_PNG], "IMG_20270101.png", { type: "image/png" });
-  const genericUploaded = await uploadBlogImage(genericFile, makeRequest());
-  assert.equal(genericUploaded.alt, "");
+  // Custom public CDN base URL returns full public URL
+  const cdnUploaded = await uploadBlogImage(
+    pngFile,
+    makeRequest({}, "https://img.majorasuka.top/"),
+    new Date("2027-01-15T00:00:00Z"),
+  );
+  assert.equal(cdnUploaded.url, `https://img.majorasuka.top/${cdnUploaded.key}`);
+  assert.equal(cdnUploaded.alt, "");
 
   // Fetch uploaded image via GET
   const getRes = await getBlogMediaResponse(uploaded.key, makeRequest(), "GET");
@@ -170,10 +181,11 @@ test("R2 blog media uploads, validates magic bytes, and serves immutable images"
   );
 });
 
-test("Markdown image parser handles safe URLs and rejects javascript: URLs", () => {
+test("Markdown image parser handles standalone, inline, and unsafe URLs", () => {
   const md = [
     "第一段文字",
     "![图表](/media/blog/2027/01/demo.webp)",
+    "看下图：![示意图](https://img.majorasuka.top/blog/2027/01/a.webp) 补充说明",
     "![外链](https://example.com/a.jpg '外链图注')",
     "![坏链](javascript:alert(1))",
     "第二段文字",
@@ -183,6 +195,9 @@ test("Markdown image parser handles safe URLs and rejects javascript: URLs", () 
   assert.deepEqual(blocks, [
     { type: "paragraph", text: "第一段文字" },
     { type: "image", src: "/media/blog/2027/01/demo.webp", alt: "图表" },
+    { type: "paragraph", text: "看下图：" },
+    { type: "image", src: "https://img.majorasuka.top/blog/2027/01/a.webp", alt: "示意图" },
+    { type: "paragraph", text: "补充说明" },
     { type: "image", src: "https://example.com/a.jpg", alt: "外链", caption: "外链图注" },
     { type: "paragraph", text: "![坏链](javascript:alert(1)) 第二段文字" },
   ]);

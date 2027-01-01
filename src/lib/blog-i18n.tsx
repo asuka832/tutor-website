@@ -86,7 +86,7 @@ export const blogStrings = {
     toLight: "切换到浅色模式",
     langToggleLabel: "Switch to English",
     langButton: "EN",
-    homeBio1: "华中科技大学生物信息学在读，偶尔在这里记点笔记和日常。",
+    homeBio1: "HUST Bioinformatics",
     allPosts: "全部文章",
     recentWriting: "近期文章",
     archiveLabel: "归档",
@@ -123,8 +123,7 @@ export const blogStrings = {
     toLight: "Switch to light mode",
     langToggleLabel: "切换为中文",
     langButton: "中",
-    homeBio1:
-      "Bioinformatics undergraduate at HUST. Occasional notes and thoughts live here.",
+    homeBio1: "HUST Bioinformatics",
     allPosts: "All posts",
     recentWriting: "Writing",
     archiveLabel: "Archive",

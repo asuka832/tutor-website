@@ -4,7 +4,7 @@ import katex from "katex";
 import "katex/dist/katex.min.css";
 import { ArrowLeft, ArrowRight, ArrowUpRight, ImageOff, Lock, X } from "lucide-react";
 import type { BlogArticle, BlogPostBlock } from "@/lib/blog-content";
-import { tokenizeInlineMath } from "@/lib/blog-markdown";
+import { tokenizeInlineContent } from "@/lib/blog-markdown";
 import {
   blogStrings,
   formatCategory,
@@ -21,23 +21,55 @@ function renderKatex(expr: string, displayMode: boolean): string {
 }
 
 function InlineMathText({ text }: { text: string }) {
-  const segments = tokenizeInlineMath(text);
-  if (segments.length === 1 && segments[0].type === "text") {
-    return <>{segments[0].text}</>;
+  const tokens = tokenizeInlineContent(text);
+  if (tokens.length === 1 && tokens[0].type === "text") {
+    return <>{tokens[0].text}</>;
   }
   return (
     <>
-      {segments.map((seg, idx) =>
-        seg.type === "math" ? (
-          <span
-            key={idx}
-            className="blog-math-inline"
-            dangerouslySetInnerHTML={{ __html: renderKatex(seg.content, false) }}
-          />
-        ) : (
-          <span key={idx}>{seg.text}</span>
-        ),
-      )}
+      {tokens.map((tok, idx) => {
+        if (tok.type === "math") {
+          return (
+            <span
+              key={idx}
+              className="blog-math-inline"
+              dangerouslySetInnerHTML={{ __html: renderKatex(tok.content, false) }}
+            />
+          );
+        }
+        if (tok.type === "code") {
+          return (
+            <code
+              key={idx}
+              className="rounded bg-[var(--bg-hover)] px-1.5 py-0.5 font-mono text-[0.88em] text-[var(--fg-heading)]"
+            >
+              {tok.content}
+            </code>
+          );
+        }
+        if (tok.type === "link") {
+          if (tok.external) {
+            return (
+              <a
+                key={idx}
+                href={tok.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="garden-link inline-flex items-baseline gap-0.5 break-all"
+              >
+                <span>{tok.label}</span>
+                <ArrowUpRight className="inline size-3 translate-y-[1px] opacity-60" />
+              </a>
+            );
+          }
+          return (
+            <Link key={idx} to={tok.href} className="garden-link">
+              {tok.label}
+            </Link>
+          );
+        }
+        return <span key={idx}>{tok.text}</span>;
+      })}
     </>
   );
 }

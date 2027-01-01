@@ -24,6 +24,9 @@ type LineSegment =
   | { type: "text"; text: string }
   | Extract<BlogPostBlock, { type: "image" }>;
 
+const LATEX_ENV_START_RE =
+  /^\\begin\{(equation\*?|align\*?|aligned|gather\*?|cases|pmatrix|bmatrix)\}/;
+
 /**
  * Split a line that contains one or more valid Markdown images (standalone or inline)
  * into ordered text and image segments. Returns null if the line has no valid image.
@@ -136,6 +139,59 @@ export function parseMarkdownToBlocks(markdown: string): BlogPostBlock[] {
       continue;
     }
 
+    // Block math: `\[ ... \]` (single-line or multi-line)
+    if (trimmed.startsWith("\\[")) {
+      const singleBracket = trimmed.match(/^\\\[([\s\S]+?)\\\]$/);
+      if (singleBracket) {
+        const content = singleBracket[1].trim();
+        if (content) blocks.push({ type: "math", content });
+        i += 1;
+        continue;
+      }
+      const mathLines: string[] = [];
+      const firstRest = trimmed.slice(2).trim();
+      if (firstRest) mathLines.push(firstRest);
+      i += 1;
+      while (i < lines.length) {
+        const line = lines[i];
+        const t = line.trim();
+        const closeIdx = t.indexOf("\\]");
+        if (closeIdx !== -1) {
+          const beforeClose = t.slice(0, closeIdx).trim();
+          if (beforeClose) mathLines.push(beforeClose);
+          i += 1;
+          break;
+        }
+        mathLines.push(line);
+        i += 1;
+      }
+      const content = mathLines.join("\n").trim();
+      if (content) blocks.push({ type: "math", content });
+      continue;
+    }
+
+    // Block math: `\begin{equation}...\end{equation}` etc.
+    const envMatch = trimmed.match(LATEX_ENV_START_RE);
+    if (envMatch) {
+      const envName = envMatch[1];
+      const endTag = `\\end{${envName}}`;
+      if (trimmed.includes(endTag)) {
+        blocks.push({ type: "math", content: trimmed });
+        i += 1;
+        continue;
+      }
+      const envLines: string[] = [raw];
+      i += 1;
+      while (i < lines.length) {
+        const line = lines[i];
+        envLines.push(line);
+        i += 1;
+        if (line.includes(endTag)) break;
+      }
+      blocks.push({ type: "math", content: envLines.join("\n").trim() });
+      continue;
+    }
+
     // Heading (#, ##, ###)
     const headingMatch = trimmed.match(/^#{1,3}\s+(.+)$/);
     if (headingMatch) {
@@ -203,6 +259,8 @@ export function parseMarkdownToBlocks(markdown: string): BlogPostBlock[] {
         !t ||
         t.startsWith("```") ||
         t.startsWith("$$") ||
+        t.startsWith("\\[") ||
+        LATEX_ENV_START_RE.test(t) ||
         /^#{1,3}\s+/.test(t) ||
         t.startsWith(">") ||
         /^[-*+]\s+/.test(t) ||
@@ -257,7 +315,9 @@ export type InlineMathSegment = { type: "text"; text: string } | { type: "math";
  * false-positives (e.g. `$5 and $10`), respecting `\$` escapes and inline `` `code` ``.
  */
 export function tokenizeInlineMath(input: string): InlineMathSegment[] {
-  if (!input.includes("$")) return [{ type: "text", text: input }];
+  if (!input.includes("$") && !input.includes("\\(")) {
+    return [{ type: "text", text: input }];
+  }
 
   const segments: InlineMathSegment[] = [];
   let textBuf = "";
@@ -291,6 +351,20 @@ export function tokenizeInlineMath(input: string): InlineMathSegment[] {
       textBuf += ch;
       i += 1;
       continue;
+    }
+
+    // Inline math `\(...\)`
+    if (ch === "\\" && input[i + 1] === "(") {
+      const closeParen = input.indexOf("\\)", i + 2);
+      if (closeParen !== -1) {
+        const expr = input.slice(i + 2, closeParen).trim();
+        if (expr.length > 0) {
+          flushText();
+          segments.push({ type: "math", content: expr });
+          i = closeParen + 2;
+          continue;
+        }
+      }
     }
 
     // Potential inline math `$...$` (skip `$$`)
@@ -341,6 +415,130 @@ export function tokenizeInlineMath(input: string): InlineMathSegment[] {
 
   flushText();
   return segments;
+}
+
+export type InlineContentToken =
+  | { type: "text"; text: string }
+  | { type: "math"; content: string }
+  | { type: "code"; content: string }
+  | { type: "link"; label: string; href: string; external: boolean };
+
+const INLINE_LINK_OR_URL_RE =
+  /\[([^\]\n]+)\]\(\s*(<[^>]+>|[^\s)]+)\s*\)|(https?:\/\/[^\s<>"'\]}，。；：！？、》」』】（）]+)/g;
+
+function sanitizeInlineLinkUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return trimmed;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function splitPlainTextWithLinks(text: string): InlineContentToken[] {
+  const out: InlineContentToken[] = [];
+  let cursor = 0;
+  INLINE_LINK_OR_URL_RE.lastIndex = 0;
+
+  for (const match of text.matchAll(INLINE_LINK_OR_URL_RE)) {
+    const start = match.index ?? 0;
+    if (start > cursor) {
+      out.push({ type: "text", text: text.slice(cursor, start) });
+    }
+
+    if (match[1] !== undefined && match[2] !== undefined) {
+      const rawUrl = match[2].replace(/^<|>$/g, "");
+      const safe = sanitizeInlineLinkUrl(rawUrl);
+      if (safe) {
+        out.push({
+          type: "link",
+          label: match[1],
+          href: safe,
+          external: safe.startsWith("http://") || safe.startsWith("https://"),
+        });
+        cursor = start + match[0].length;
+        continue;
+      }
+      out.push({ type: "text", text: match[0] });
+      cursor = start + match[0].length;
+      continue;
+    }
+
+    const rawAutoUrl = match[3] ?? "";
+    const stripped = rawAutoUrl.replace(/[.,;:!?)\]}>。，；：！？、》」』】）]+$/, "");
+    const trailing = rawAutoUrl.slice(stripped.length);
+    const safe = sanitizeInlineLinkUrl(stripped);
+    if (safe) {
+      out.push({
+        type: "link",
+        label: stripped,
+        href: safe,
+        external: true,
+      });
+      if (trailing) out.push({ type: "text", text: trailing });
+    } else {
+      out.push({ type: "text", text: rawAutoUrl });
+    }
+    cursor = start + match[0].length;
+  }
+
+  if (cursor < text.length) {
+    out.push({ type: "text", text: text.slice(cursor) });
+  }
+  return out;
+}
+
+function splitTextWithCodeAndLinks(text: string): InlineContentToken[] {
+  if (!text.includes("`") && !text.includes("http") && !text.includes("](")) {
+    return [{ type: "text", text }];
+  }
+
+  const out: InlineContentToken[] = [];
+  let cursor = 0;
+  let i = 0;
+
+  while (i < text.length) {
+    if (text[i] === "`") {
+      const closeTick = text.indexOf("`", i + 1);
+      if (closeTick !== -1) {
+        if (i > cursor) {
+          out.push(...splitPlainTextWithLinks(text.slice(cursor, i)));
+        }
+        out.push({ type: "code", content: text.slice(i + 1, closeTick) });
+        cursor = closeTick + 1;
+        i = closeTick + 1;
+        continue;
+      }
+    }
+    i += 1;
+  }
+
+  if (cursor < text.length) {
+    out.push(...splitPlainTextWithLinks(text.slice(cursor)));
+  }
+  return out;
+}
+
+/**
+ * Tokenize inline math, inline code spans, Markdown links, and bare URLs.
+ */
+export function tokenizeInlineContent(input: string): InlineContentToken[] {
+  const mathSegments = tokenizeInlineMath(input);
+  const tokens: InlineContentToken[] = [];
+  for (const seg of mathSegments) {
+    if (seg.type === "math") {
+      tokens.push(seg);
+    } else {
+      tokens.push(...splitTextWithCodeAndLinks(seg.text));
+    }
+  }
+  return tokens;
 }
 
 export function makeSlug(rawInput: string | undefined, dateStr: string): string {

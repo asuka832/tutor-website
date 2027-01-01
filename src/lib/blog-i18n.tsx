@@ -80,6 +80,7 @@ export function formatReadingTime(readingTime: string, locale: BlogLocale): stri
 export const blogStrings = {
   zh: {
     navPosts: "文章",
+    navLinks: "友链",
     navTutoring: "家教",
     mailLabel: "发送邮件",
     toDark: "切换到深色模式",
@@ -114,9 +115,13 @@ export const blogStrings = {
     notFoundDesc: "这里没有对应的页面，可以返回首页或查看文章归档。",
     notFoundPosts: "文章归档",
     notFoundTutoring: "家教页面",
+    linksTitle: "友链",
+    linksSubtitle: "一些常去逛逛的个人网站与朋友。",
+    linksEmpty: "还没有添加友链，可以在写作台添加。",
   },
   en: {
     navPosts: "Posts",
+    navLinks: "Links",
     navTutoring: "Tutoring",
     mailLabel: "Send email",
     toDark: "Switch to dark mode",
@@ -151,5 +156,8 @@ export const blogStrings = {
     notFoundDesc: "Nothing lives at this address. Head back home or browse the archive.",
     notFoundPosts: "Archive",
     notFoundTutoring: "Tutoring",
+    linksTitle: "Links",
+    linksSubtitle: "A small shelf of friends and personal corners on the web.",
+    linksEmpty: "No links added yet.",
   },
 } as const;

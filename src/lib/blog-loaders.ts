@@ -1,5 +1,6 @@
 import { createIsomorphicFn } from "@tanstack/react-start";
 import type { BlogArticle, BlogPostSummary } from "@/lib/blog-content";
+import type { BlogLink } from "@/lib/blog-links";
 import { getFallbackDailyQuote, type DailyQuote } from "@/lib/daily-quote";
 
 // Direct D1 reads during SSR, the same reads through the public API on navigation.
@@ -49,4 +50,16 @@ export const loadDailyQuote = createIsomorphicFn()
     } catch {
       return getFallbackDailyQuote();
     }
+  });
+
+export const loadBlogLinks = createIsomorphicFn()
+  .server(async (): Promise<BlogLink[]> => {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const { listBlogLinks } = await import("@/lib/blog-links.server");
+    return listBlogLinks(getRequest());
+  })
+  .client(async (): Promise<BlogLink[]> => {
+    const response = await fetch("/api/blog/links", { cache: "no-store" });
+    if (!response.ok) throw new Error("加载友链失败，请刷新重试。");
+    return (await response.json()).links;
   });

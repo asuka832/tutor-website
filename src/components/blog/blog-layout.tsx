@@ -91,6 +91,7 @@ export function BlogHeader({
   }, [showReadingProgress]);
 
   const isPosts = pathname.startsWith("/posts");
+  const isLinks = pathname.startsWith("/links");
   const isTutoring = pathname.startsWith("/tutoring");
 
   return (
@@ -115,6 +116,18 @@ export function BlogHeader({
             )}
           >
             {t.navPosts}
+          </Link>
+
+          <Link
+            to="/links"
+            className={cn(
+              "text-sm transition-colors duration-150",
+              isLinks
+                ? "font-medium text-[var(--fg-heading)]"
+                : "text-[var(--fg-muted)] hover:text-[var(--fg-heading)]",
+            )}
+          >
+            {t.navLinks}
           </Link>
 
           <Link

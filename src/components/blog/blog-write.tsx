@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import type { BlogCategory, BlogPostRecord, BlogVisibility } from "@/lib/blog-content";
+import type { BlogLink } from "@/lib/blog-links";
 import { todayString } from "@/lib/blog-date";
 import { compressBlogImage, formatBytes } from "@/lib/blog-image-compress";
 import { parseMarkdownToBlocks } from "@/lib/blog-markdown";
@@ -38,7 +39,7 @@ export function BlogWritePage() {
   const [authError, setAuthError] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
 
-  const [tab, setTab] = useState<"compose" | "manage">("compose");
+  const [tab, setTab] = useState<"compose" | "manage" | "links">("compose");
   const [posts, setPosts] = useState<BlogPostRecord[]>([]);
   const [categories, setCategories] = useState<BlogCategory[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(false);
@@ -47,6 +48,17 @@ export function BlogWritePage() {
   const [pendingDelete, setPendingDelete] = useState<BlogPostRecord | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
+
+  // Links management state
+  const [links, setLinks] = useState<BlogLink[]>([]);
+  const [loadingLinks, setLoadingLinks] = useState(false);
+  const [linkName, setLinkName] = useState("");
+  const [linkUrl, setLinkUrl] = useState("");
+  const [linkDesc, setLinkDesc] = useState("");
+  const [linkAvatar, setLinkAvatar] = useState("");
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkError, setLinkError] = useState("");
+  const [deletingLinkId, setDeletingLinkId] = useState<string | null>(null);
 
   // Category management state
   const [addingCategory, setAddingCategory] = useState(false);
@@ -130,6 +142,7 @@ export function BlogWritePage() {
         if (data.authenticated) {
           setAuthState("authed");
           void loadPosts();
+          void loadLinks();
         } else {
           setAuthState("guest");
         }
@@ -156,6 +169,7 @@ export function BlogWritePage() {
         setPassword("");
         setAuthState("authed");
         void loadPosts();
+        void loadLinks();
       } else {
         setAuthError(data.error ?? "口令不正确");
       }
@@ -163,6 +177,78 @@ export function BlogWritePage() {
       setAuthError("网络异常，请重试");
     } finally {
       setAuthBusy(false);
+    }
+  }
+
+  async function loadLinks() {
+    setLoadingLinks(true);
+    setLinkError("");
+    try {
+      const res = await fetch("/api/blog/links", { cache: "no-store" });
+      if (!res.ok) throw new Error("加载友链失败");
+      const data = (await res.json()) as { links?: BlogLink[] };
+      setLinks(data.links ?? []);
+    } catch (err) {
+      setLinkError(err instanceof Error ? err.message : "加载友链失败");
+    } finally {
+      setLoadingLinks(false);
+    }
+  }
+
+  async function handleAddLink(e: FormEvent) {
+    e.preventDefault();
+    if (linkBusy) return;
+    setLinkBusy(true);
+    setLinkError("");
+    try {
+      const res = await fetch("/api/blog/admin/links", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: linkName.trim(),
+          url: linkUrl.trim(),
+          description: linkDesc.trim(),
+          avatarUrl: linkAvatar.trim() || null,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        link?: BlogLink;
+        error?: string;
+      };
+      if (!res.ok || !data.link) {
+        setLinkError(data.error ?? "添加友链失败");
+        return;
+      }
+      setLinks((prev) => [...prev, data.link!]);
+      setLinkName("");
+      setLinkUrl("");
+      setLinkDesc("");
+      setLinkAvatar("");
+    } catch {
+      setLinkError("网络异常，请重试");
+    } finally {
+      setLinkBusy(false);
+    }
+  }
+
+  async function handleDeleteLink(id: string) {
+    if (deletingLinkId) return;
+    setDeletingLinkId(id);
+    setLinkError("");
+    try {
+      const res = await fetch(`/api/blog/admin/links?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setLinkError(data.error ?? "删除友链失败");
+        return;
+      }
+      setLinks((prev) => prev.filter((item) => item.id !== id));
+    } catch {
+      setLinkError("网络异常，请重试");
+    } finally {
+      setDeletingLinkId(null);
     }
   }
 
@@ -721,6 +807,25 @@ export function BlogWritePage() {
               {loadingPosts || listError ? "…" : posts.length}
             </sup>
           </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setTab("links");
+              void loadLinks();
+            }}
+            className={cn(
+              "inline-flex items-center gap-1.5 text-sm transition-colors",
+              tab === "links"
+                ? "font-semibold text-[var(--fg-heading)]"
+                : "text-[var(--fg-muted)] hover:text-[var(--fg-heading)]",
+            )}
+          >
+            <span>友链</span>
+            <sup className="font-mono text-[10px] opacity-65 tabular-nums">
+              {loadingLinks ? "…" : links.length}
+            </sup>
+          </button>
         </div>
 
         <div className="flex items-center gap-3">
@@ -1143,7 +1248,7 @@ export function BlogWritePage() {
             ) : null}
           </div>
         </form>
-      ) : (
+      ) : tab === "manage" ? (
         /* Manage all published posts */
         <div className="mt-6">
           {listError ? (
@@ -1213,6 +1318,119 @@ export function BlogWritePage() {
                     >
                       <Trash2 className="size-3" />
                       <span>{deleting === post.slug ? "删除中…" : "删除"}</span>
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : (
+        /* Manage friend links */
+        <div className="mt-6 space-y-6">
+          <form
+            onSubmit={handleAddLink}
+            className="grid gap-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]/60 p-4 sm:grid-cols-2"
+          >
+            <input
+              type="text"
+              required
+              maxLength={40}
+              value={linkName}
+              onChange={(e) => setLinkName(e.target.value)}
+              placeholder="站点名称 *"
+              className="border-b border-[var(--border-hairline)] bg-transparent py-1.5 text-sm text-[var(--fg-heading)] placeholder:text-[var(--fg-subtle)] focus:border-[var(--fg-heading)] focus:outline-none"
+            />
+            <input
+              type="url"
+              required
+              maxLength={300}
+              value={linkUrl}
+              onChange={(e) => setLinkUrl(e.target.value)}
+              placeholder="https://example.com *"
+              className="border-b border-[var(--border-hairline)] bg-transparent py-1.5 font-mono text-sm text-[var(--fg-heading)] placeholder:text-[var(--fg-subtle)] focus:border-[var(--fg-heading)] focus:outline-none"
+            />
+            <input
+              type="text"
+              maxLength={120}
+              value={linkDesc}
+              onChange={(e) => setLinkDesc(e.target.value)}
+              placeholder="一句话简介（可选）"
+              className="border-b border-[var(--border-hairline)] bg-transparent py-1.5 text-sm text-[var(--fg-body)] placeholder:text-[var(--fg-subtle)] focus:border-[var(--fg-heading)] focus:outline-none"
+            />
+            <input
+              type="url"
+              maxLength={300}
+              value={linkAvatar}
+              onChange={(e) => setLinkAvatar(e.target.value)}
+              placeholder="头像图片 URL（可选）"
+              className="border-b border-[var(--border-hairline)] bg-transparent py-1.5 font-mono text-sm text-[var(--fg-body)] placeholder:text-[var(--fg-subtle)] focus:border-[var(--fg-heading)] focus:outline-none"
+            />
+            <div className="flex items-center justify-between gap-3 pt-1 sm:col-span-2">
+              {linkError ? (
+                <p role="alert" className="text-xs text-[var(--danger-fg)]">
+                  {linkError}
+                </p>
+              ) : (
+                <Link
+                  to="/links"
+                  className="inline-flex items-center gap-1 text-xs text-[var(--fg-muted)] hover:text-[var(--fg-heading)]"
+                >
+                  <span>查看友链页</span>
+                  <ArrowUpRight className="size-3" />
+                </Link>
+              )}
+              <button
+                type="submit"
+                disabled={linkBusy}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[var(--fg-heading)] px-4 text-xs font-medium text-[var(--bg-canvas)] transition-opacity hover:opacity-85 disabled:opacity-50"
+              >
+                {linkBusy ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
+                <span>添加友链</span>
+              </button>
+            </div>
+          </form>
+
+          {loadingLinks ? (
+            <p className="py-10 text-center text-sm text-[var(--fg-muted)]">加载中…</p>
+          ) : links.length === 0 ? (
+            <p className="py-10 text-center text-sm text-[var(--fg-muted)]">
+              还没有添加任何友链。
+            </p>
+          ) : (
+            <ul className="divide-y divide-[var(--border-hairline)]">
+              {links.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-[var(--fg-heading)]">
+                      {item.name}
+                    </p>
+                    <p className="mt-0.5 truncate font-mono text-xs text-[var(--fg-muted)]">
+                      {item.url}
+                      {item.description ? ` · ${item.description}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3 text-xs">
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-9 items-center gap-0.5 text-[var(--fg-muted)] hover:text-[var(--fg-heading)]"
+                    >
+                      <span>访问</span>
+                      <ArrowUpRight className="size-3" />
+                    </a>
+                    <button
+                      type="button"
+                      disabled={deletingLinkId === item.id}
+                      onClick={() => void handleDeleteLink(item.id)}
+                      className="inline-flex min-h-9 items-center gap-1 text-[var(--fg-muted)] transition-colors hover:text-[var(--danger-fg)]"
+                    >
+                      <Trash2 className="size-3" />
+                      <span>{deletingLinkId === item.id ? "删除中…" : "删除"}</span>
                     </button>
                   </div>
                 </li>

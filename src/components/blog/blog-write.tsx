@@ -60,7 +60,6 @@ export function BlogWritePage() {
   // Composer fields
   const [editing, setEditing] = useState<BlogPostRecord | null>(null);
   const [summary, setSummary] = useState("");
-  const [tutoring, setTutoring] = useState<BlogPostRecord["relatedTutoring"]>();
   const editingSlug = editing?.slug;
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<BlogCategory>("");
@@ -188,7 +187,6 @@ export function BlogWritePage() {
   function resetComposer(nextCategories: readonly string[] = categories) {
     setEditing(null);
     setSummary("");
-    setTutoring(undefined);
     setTitle("");
     setCategory(nextCategories[0] ?? "");
     setVisibility("public");
@@ -202,7 +200,6 @@ export function BlogWritePage() {
   function startEdit(post: BlogPostRecord) {
     setEditing(post);
     setSummary(post.summary);
-    setTutoring(post.relatedTutoring);
     setTitle(post.title);
     setCategory(post.category);
     setVisibility(post.visibility === "private" ? "private" : "public");
@@ -550,7 +547,7 @@ export function BlogWritePage() {
           slug: editingSlug,
           updatedAt: editing?.updatedAt,
           summary,
-          relatedTutoring: tutoring ?? null,
+          relatedTutoring: null,
           featured: editing?.featured ?? false,
           title: title.trim(),
           date,
@@ -979,55 +976,6 @@ export function BlogWritePage() {
             placeholder="文章摘要（留空时从正文提取）"
             className="w-full border-b border-[var(--border-hairline)] bg-transparent py-1.5 text-sm text-[var(--fg-body)] placeholder:text-[var(--fg-subtle)] focus:border-[var(--fg-heading)] focus:outline-none"
           />
-
-          <div className="space-y-3 text-sm">
-            <label className="inline-flex items-center gap-2 text-[var(--fg-muted)]">
-              <input
-                type="checkbox"
-                checked={!!tutoring}
-                onChange={(e) =>
-                  setTutoring(
-                    e.target.checked ? { label: "", description: "", hash: "notes" } : undefined,
-                  )
-                }
-              />
-              文末显示家教入口
-            </label>
-            {tutoring ? (
-              <div className="grid gap-3 rounded-md border border-[var(--border-hairline)] p-4">
-                <input
-                  required
-                  maxLength={120}
-                  aria-label="家教入口标题"
-                  placeholder="入口标题"
-                  value={tutoring.label}
-                  onChange={(e) => setTutoring({ ...tutoring, label: e.target.value })}
-                  className="min-w-0 border-b border-[var(--border-hairline)] bg-transparent py-1.5"
-                />
-                <input
-                  maxLength={240}
-                  aria-label="家教入口说明"
-                  placeholder="入口说明（可选）"
-                  value={tutoring.description}
-                  onChange={(e) => setTutoring({ ...tutoring, description: e.target.value })}
-                  className="min-w-0 border-b border-[var(--border-hairline)] bg-transparent py-1.5"
-                />
-                <select
-                  aria-label="家教入口位置"
-                  value={tutoring.hash ?? ""}
-                  onChange={(e) => setTutoring({ ...tutoring, hash: e.target.value || undefined })}
-                  className="bg-[var(--bg-surface)] py-1"
-                >
-                  <option value="">家教首页</option>
-                  <option value="notes">公开讲义</option>
-                  <option value="subjects">学科讲义</option>
-                  <option value="contact">联系与预约</option>
-                  <option value="profile">个人简介</option>
-                  <option value="labs">互动实验</option>
-                </select>
-              </div>
-            ) : null}
-          </div>
 
           {/* Quick-insert toolbar + Preview switch */}
           <div className="flex items-center justify-between gap-2 pt-1">

@@ -11,7 +11,12 @@ const savePostSchema = z.object({
   updatedAt: z.string().max(40).optional(),
   title: z.string().trim().min(1, "请填写文章标题").max(120, "标题太长了"),
   date: z.iso.date("请填写有效的发布日期").optional(),
-  category: z.enum(["讲题笔记", "生信与代码", "生活随笔"]).default("生活随笔"),
+  category: z
+    .string()
+    .trim()
+    .min(1, "请选择或添加文章分类")
+    .max(24, "分类名称不超过 24 个字")
+    .refine((v) => v !== "全部", "「全部」为系统保留名称"),
   tags: z.array(z.string().max(24)).max(8).optional(),
   summary: z.string().max(240).optional(),
   featured: z.boolean().optional(),
@@ -36,9 +41,12 @@ export const Route = createFileRoute("/api/blog/admin/posts")({
           return unauthorizedJson();
         }
         try {
-          const { listAdminPosts } = await import("@/lib/blog-store.server");
-          const posts = await listAdminPosts(request);
-          return new Response(JSON.stringify({ posts }), {
+          const { listAdminPosts, listBlogCategories } = await import("@/lib/blog-store.server");
+          const [posts, categories] = await Promise.all([
+            listAdminPosts(request),
+            listBlogCategories(request),
+          ]);
+          return new Response(JSON.stringify({ posts, categories }), {
             status: 200,
             headers: JSON_HEADERS,
           });

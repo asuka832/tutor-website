@@ -3,9 +3,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { getPlatformProxy } from "wrangler";
 import {
+  createBlogCategory,
+  deleteBlogCategory,
   deleteBlogPost,
   getBlogArticle,
   listAdminPosts,
+  listBlogCategories,
   listBlogIndex,
   listBlogPosts,
   saveBlogPost,
@@ -99,6 +102,53 @@ test("D1 is the only source of published posts", async (t) => {
   assert.deepEqual(await listAdminPosts(request), []);
   assert.deepEqual(await listBlogIndex(request), []);
   assert.deepEqual(await listBlogPosts(request), []);
+});
+
+test("Blog categories can be added, deleted, and used for posts dynamically", async (t) => {
+  const proxy = await getPlatformProxy({
+    configPath: "wrangler.json",
+    persist: false,
+    remoteBindings: false,
+  });
+  t.after(() => proxy.dispose());
+  const { DB } = proxy.env;
+  const request = Object.assign(new Request("http://localhost"), {
+    runtime: { cloudflare: { env: { DB } } },
+  });
+  for (const file of ["0001_blog_posts.sql", "0002_blog_categories.sql"]) {
+    const migration = await readFile(new URL(`../d1/migrations/${file}`, import.meta.url), "utf8");
+    await DB.batch(
+      migration
+        .split(";")
+        .filter((sql) => sql.trim())
+        .map((sql) => DB.prepare(sql)),
+    );
+  }
+
+  assert.deepEqual(await listBlogCategories(request), ["生活随笔", "讲题笔记", "生信与代码"]);
+
+  const added = await createBlogCategory("摄影", request);
+  assert.equal(added.created, true);
+  assert.equal(added.category, "摄影");
+  assert.deepEqual(added.categories, ["生活随笔", "讲题笔记", "生信与代码", "摄影"]);
+
+  // Duplicate add is idempotent
+  const dup = await createBlogCategory("摄影", request);
+  assert.equal(dup.created, false);
+  assert.deepEqual(dup.categories, ["生活随笔", "讲题笔记", "生信与代码", "摄影"]);
+
+  // Custom category works for publishing posts
+  const post = await saveBlogPost(
+    { title: "武汉落日", date: "2027-01-01", category: "摄影", markdown: "东湖傍晚。" },
+    request,
+  );
+  assert.equal(post.category, "摄影");
+
+  // Deleting a category removes it cleanly and does not affect published posts
+  const removed = await deleteBlogCategory("讲题笔记", request);
+  assert.equal(removed.deleted, true);
+  assert.deepEqual(removed.categories, ["生活随笔", "生信与代码", "摄影"]);
+  assert.equal((await getBlogArticle(post.slug, request)).post.category, "摄影");
 });
 
 test("R2 blog media uploads, validates magic bytes, and serves immutable images", async (t) => {

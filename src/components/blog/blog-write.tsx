@@ -21,14 +21,13 @@ import {
   Pencil,
   Plus,
   Trash2,
+  X,
 } from "lucide-react";
 import type { BlogCategory, BlogPostRecord } from "@/lib/blog-content";
 import { compressBlogImage, formatBytes } from "@/lib/blog-image-compress";
 import { parseMarkdownToBlocks } from "@/lib/blog-markdown";
 import { PostBlockRenderer } from "./blog-post-detail";
 import { cn } from "@/lib/utils";
-
-const CATEGORIES: readonly BlogCategory[] = ["生活随笔", "讲题笔记", "生信与代码"];
 
 function todayString(): string {
   const now = new Date();
@@ -46,6 +45,7 @@ export function BlogWritePage() {
 
   const [tab, setTab] = useState<"compose" | "manage">("compose");
   const [posts, setPosts] = useState<BlogPostRecord[]>([]);
+  const [categories, setCategories] = useState<BlogCategory[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(false);
   const [listError, setListError] = useState("");
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -53,13 +53,22 @@ export function BlogWritePage() {
   const [deleteError, setDeleteError] = useState("");
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
 
+  // Category management state
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [categoryBusy, setCategoryBusy] = useState(false);
+  const [categoryError, setCategoryError] = useState("");
+  const [managingCategories, setManagingCategories] = useState(false);
+  const [pendingDeleteCategory, setPendingDeleteCategory] = useState<string | null>(null);
+  const [deleteCategoryError, setDeleteCategoryError] = useState("");
+
   // Composer fields
   const [editing, setEditing] = useState<BlogPostRecord | null>(null);
   const [summary, setSummary] = useState("");
   const [tutoring, setTutoring] = useState<BlogPostRecord["relatedTutoring"]>();
   const editingSlug = editing?.slug;
   const [title, setTitle] = useState("");
-  const [category, setCategory] = useState<BlogCategory>("生活随笔");
+  const [category, setCategory] = useState<BlogCategory>("");
   const [tagsText, setTagsText] = useState("");
   const [date, setDate] = useState(todayString);
   const [markdown, setMarkdown] = useState("");
@@ -76,6 +85,7 @@ export function BlogWritePage() {
   } | null>(null);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const newCategoryInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
@@ -104,6 +114,13 @@ export function BlogWritePage() {
       const data = await res.json();
       if (!Array.isArray(data.posts)) throw new Error();
       setPosts(data.posts);
+      if (Array.isArray(data.categories)) {
+        const nextCategories = data.categories.filter(
+          (item: unknown): item is string => typeof item === "string" && item.trim().length > 0,
+        );
+        setCategories(nextCategories);
+        setCategory((prev) => prev || nextCategories[0] || "");
+      }
     } catch {
       if (!controller.signal.aborted) setListError("暂时无法读取文章，请重试。");
     } finally {
@@ -159,18 +176,25 @@ export function BlogWritePage() {
     await fetch("/api/tutoring/admin/session", { method: "DELETE" }).catch(() => {});
     setPendingDelete(null);
     setDeleteError("");
+    setPendingDeleteCategory(null);
+    setDeleteCategoryError("");
+    setManagingCategories(false);
+    setAddingCategory(false);
+    setNewCategoryName("");
+    setCategoryError("");
     setAuthState("guest");
     setPosts([]);
-    resetComposer();
+    setCategories([]);
+    resetComposer([]);
     setTab("compose");
   }
 
-  function resetComposer() {
+  function resetComposer(nextCategories: readonly string[] = categories) {
     setEditing(null);
     setSummary("");
     setTutoring(undefined);
     setTitle("");
-    setCategory("生活随笔");
+    setCategory(nextCategories[0] ?? "");
     setTagsText("");
     setDate(todayString());
     setMarkdown("");
@@ -416,9 +440,101 @@ export function BlogWritePage() {
     }
   }
 
+  async function handleAddCategory() {
+    const trimmed = newCategoryName.trim();
+    if (!trimmed || categoryBusy) return;
+    if (trimmed === "全部") {
+      setCategoryError("「全部」为系统保留名称");
+      return;
+    }
+    setCategoryBusy(true);
+    setCategoryError("");
+    try {
+      const res = await fetch("/api/blog/admin/categories", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: trimmed }),
+      });
+      if (res.status === 401) {
+        setAuthState("guest");
+        return;
+      }
+      const data = (await res.json().catch(() => ({}))) as {
+        category?: string;
+        categories?: string[];
+        error?: string;
+      };
+      if (!res.ok || !Array.isArray(data.categories)) {
+        setCategoryError(data.error ?? "添加分类失败，请重试");
+        return;
+      }
+      setCategories(data.categories);
+      setCategory(data.category ?? trimmed);
+      setNewCategoryName("");
+      setAddingCategory(false);
+      setManagingCategories(false);
+    } catch {
+      setCategoryError("网络异常，添加分类失败");
+    } finally {
+      setCategoryBusy(false);
+    }
+  }
+
+  function requestDeleteCategory(name: string) {
+    if (categoryBusy) return;
+    setDeleteCategoryError("");
+    setPendingDeleteCategory(name);
+  }
+
+  function closeDeleteCategoryDialog() {
+    if (categoryBusy) return;
+    setPendingDeleteCategory(null);
+    setDeleteCategoryError("");
+  }
+
+  async function confirmDeleteCategory() {
+    const target = pendingDeleteCategory;
+    if (!target || categoryBusy) return;
+    setCategoryBusy(true);
+    setDeleteCategoryError("");
+    try {
+      const res = await fetch("/api/blog/admin/categories", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: target }),
+      });
+      if (res.status === 401) {
+        setPendingDeleteCategory(null);
+        setAuthState("guest");
+        return;
+      }
+      const data = (await res.json().catch(() => ({}))) as {
+        categories?: string[];
+        error?: string;
+      };
+      if (!res.ok || !Array.isArray(data.categories)) {
+        setDeleteCategoryError(data.error ?? "删除分类失败，请重试");
+        return;
+      }
+      setCategories(data.categories);
+      if (category === target) {
+        setCategory(data.categories[0] ?? "");
+      }
+      if (data.categories.length === 0) {
+        setManagingCategories(false);
+      }
+      setPendingDeleteCategory(null);
+      setDeleteCategoryError("");
+    } catch {
+      setDeleteCategoryError("网络异常，请重试");
+    } finally {
+      setCategoryBusy(false);
+    }
+  }
+
   async function handlePublish(e: FormEvent) {
     e.preventDefault();
-    if (!title.trim() || !markdown.trim() || submitting) return;
+    if (!title.trim() || !category.trim() || !markdown.trim() || submitting) return;
     setSubmitting(true);
     setStatusMessage(null);
 
@@ -566,6 +682,11 @@ export function BlogWritePage() {
   }
 
   const previewBlocks = previewMode ? parseMarkdownToBlocks(markdown) : [];
+  const displayedCategories =
+    category && !categories.includes(category) ? [category, ...categories] : categories;
+  const pendingCategoryPostCount = pendingDeleteCategory
+    ? posts.filter((p) => p.category === pendingDeleteCategory).length
+    : 0;
 
   return (
     <div ref={rootRef} className="mx-auto max-w-[680px] px-5 pt-8 pb-24 sm:px-6 sm:pt-12">
@@ -647,26 +768,142 @@ export function BlogWritePage() {
           </div>
 
           {/* Category pills + Date + Import .md */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              {CATEGORIES.map((cat) => {
-                const active = category === cat;
-                return (
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {displayedCategories.map((cat) => {
+                  const active = category === cat;
+                  const isSaved = categories.includes(cat);
+                  if (managingCategories && isSaved) {
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        disabled={categoryBusy}
+                        onClick={() => requestDeleteCategory(cat)}
+                        aria-label={`删除分类 ${cat}`}
+                        className="inline-flex items-center gap-1 rounded-md border border-[var(--danger-border)] bg-[var(--danger-soft)] px-2.5 py-1 text-xs text-[var(--danger-fg)] transition-colors hover:border-[var(--danger-fg)] disabled:opacity-40"
+                      >
+                        <span>{cat}</span>
+                        <X className="size-3" />
+                      </button>
+                    );
+                  }
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setCategory(cat)}
+                      className={cn(
+                        "rounded-md border px-2.5 py-1 text-xs transition-colors",
+                        active
+                          ? "border-[var(--fg-heading)] bg-[var(--fg-heading)] text-[var(--bg-canvas)]"
+                          : "border-[var(--border-hairline)] text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg-heading)]",
+                      )}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
+
+                {!managingCategories ? (
                   <button
-                    key={cat}
                     type="button"
-                    onClick={() => setCategory(cat)}
+                    onClick={() => {
+                      setAddingCategory((prev) => !prev);
+                      setCategoryError("");
+                      requestAnimationFrame(() => newCategoryInputRef.current?.focus());
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md border border-dashed border-[var(--border-strong)] px-2.5 py-1 text-xs text-[var(--fg-muted)] transition-colors hover:border-[var(--fg-heading)] hover:text-[var(--fg-heading)]"
+                  >
+                    <Plus className="size-3" />
+                    <span>新分类</span>
+                  </button>
+                ) : null}
+
+                {categories.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManagingCategories((prev) => !prev);
+                      setAddingCategory(false);
+                      setCategoryError("");
+                    }}
                     className={cn(
-                      "rounded-md border px-2.5 py-1 text-xs transition-colors",
-                      active
-                        ? "border-[var(--fg-heading)] bg-[var(--fg-heading)] text-[var(--bg-canvas)]"
-                        : "border-[var(--border-hairline)] text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg-heading)]",
+                      "rounded-md px-2 py-1 text-xs transition-colors",
+                      managingCategories
+                        ? "font-medium text-[var(--fg-heading)]"
+                        : "text-[var(--fg-subtle)] hover:text-[var(--fg-heading)]",
                     )}
                   >
-                    {cat}
+                    {managingCategories ? "完成" : "管理"}
                   </button>
-                );
-              })}
+                ) : null}
+              </div>
+
+              {addingCategory ? (
+                <div className="flex flex-wrap items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5">
+                  <input
+                    ref={newCategoryInputRef}
+                    type="text"
+                    maxLength={24}
+                    value={newCategoryName}
+                    onChange={(e) => {
+                      setNewCategoryName(e.target.value);
+                      if (categoryError) setCategoryError("");
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void handleAddCategory();
+                      } else if (e.key === "Escape") {
+                        e.preventDefault();
+                        setAddingCategory(false);
+                        setNewCategoryName("");
+                        setCategoryError("");
+                      }
+                    }}
+                    placeholder="输入新分类名称（如：读书、摄影）"
+                    aria-label="新分类名称"
+                    className="min-w-0 flex-1 bg-transparent px-1.5 py-1 text-sm text-[var(--fg-heading)] placeholder:text-[var(--fg-subtle)] focus:outline-none"
+                  />
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={categoryBusy || !newCategoryName.trim()}
+                      onClick={() => void handleAddCategory()}
+                      className="rounded-md bg-[var(--fg-heading)] px-3 py-1.5 text-xs font-medium text-[var(--bg-canvas)] transition-opacity hover:opacity-90 disabled:opacity-40"
+                    >
+                      {categoryBusy ? "添加中…" : "添加"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={categoryBusy}
+                      onClick={() => {
+                        setAddingCategory(false);
+                        setNewCategoryName("");
+                        setCategoryError("");
+                      }}
+                      className="rounded-md border border-[var(--border-hairline)] px-2.5 py-1.5 text-xs text-[var(--fg-muted)] hover:text-[var(--fg-heading)]"
+                    >
+                      取消
+                    </button>
+                  </div>
+                  {categoryError ? (
+                    <p role="alert" className="w-full px-1.5 text-xs text-[var(--danger-fg)]">
+                      {categoryError}
+                    </p>
+                  ) : null}
+                </div>
+              ) : managingCategories ? (
+                <p className="text-xs text-[var(--fg-muted)]">
+                  点击任意分类即可删除；删除分类不会删除已发布的文章。
+                </p>
+              ) : !category && !loadingPosts ? (
+                <p className="text-xs text-[var(--fg-muted)]">
+                  还没有可用分类，请先点击「+ 新分类」添加一个。
+                </p>
+              ) : null}
             </div>
 
             <div className="flex items-center gap-2">
@@ -904,7 +1141,13 @@ export function BlogWritePage() {
           <div className="flex items-center gap-3 pt-1">
             <button
               type="submit"
-              disabled={submitting || uploadingImages || !title.trim() || !markdown.trim()}
+              disabled={
+                submitting ||
+                uploadingImages ||
+                !title.trim() ||
+                !category.trim() ||
+                !markdown.trim()
+              }
               className="flex-1 rounded-md bg-[var(--fg-heading)] py-3 text-sm font-medium text-[var(--bg-canvas)] transition-opacity hover:opacity-90 disabled:opacity-40 sm:flex-none sm:px-8"
             >
               {submitting ? "保存中…" : editingSlug ? "保存修改" : "发布文章"}
@@ -913,7 +1156,7 @@ export function BlogWritePage() {
             {editingSlug ? (
               <button
                 type="button"
-                onClick={resetComposer}
+                onClick={() => resetComposer()}
                 className="rounded-md border border-[var(--border-hairline)] px-4 py-3 text-sm text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg-heading)]"
               >
                 取消编辑
@@ -1059,6 +1302,75 @@ export function BlogWritePage() {
                 className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md bg-[var(--danger-bg)] px-4 text-sm font-medium text-white transition-colors hover:bg-[var(--danger-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--danger-fg)]/40 disabled:opacity-55"
               >
                 {deleting ? (
+                  <>
+                    <Loader2 className="size-3.5 animate-spin" />
+                    <span>删除中…</span>
+                  </>
+                ) : (
+                  <span>确认删除</span>
+                )}
+              </button>
+            </div>
+          </AlertDialog.Content>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
+
+      <AlertDialog.Root
+        open={pendingDeleteCategory !== null}
+        onOpenChange={(open) => {
+          if (!open) closeDeleteCategoryDialog();
+        }}
+      >
+        <AlertDialog.Portal container={portalContainer ?? undefined}>
+          <AlertDialog.Overlay
+            onClick={closeDeleteCategoryDialog}
+            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
+          />
+          <AlertDialog.Content
+            onEscapeKeyDown={(e) => {
+              if (categoryBusy) e.preventDefault();
+            }}
+            className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-[392px] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-5 text-[var(--fg-body)] shadow-[0_24px_60px_-16px_rgba(0,0,0,0.32)] duration-150 focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:p-6"
+          >
+            <div className="flex items-start gap-3.5">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger-fg)]">
+                <Trash2 className="size-4" />
+              </div>
+              <div className="min-w-0">
+                <AlertDialog.Title className="text-[15.5px] font-semibold tracking-tight text-[var(--fg-heading)]">
+                  删除分类「{pendingDeleteCategory}」
+                </AlertDialog.Title>
+                <AlertDialog.Description className="mt-1 text-[13px] leading-relaxed text-[var(--fg-muted)]">
+                  {pendingCategoryPostCount > 0
+                    ? `当前有 ${pendingCategoryPostCount} 篇文章使用该分类。删除仅移除写作台快捷选项，不会删除已有文章。`
+                    : "删除后该分类将从写作台选项中移除，随时可重新添加。"}
+                </AlertDialog.Description>
+              </div>
+            </div>
+
+            {deleteCategoryError ? (
+              <p
+                role="alert"
+                className="mt-3 rounded-md border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger-fg)]"
+              >
+                {deleteCategoryError}
+              </p>
+            ) : null}
+
+            <div className="mt-5 grid grid-cols-2 gap-2.5 sm:flex sm:justify-end">
+              <AlertDialog.Cancel
+                disabled={categoryBusy}
+                className="inline-flex h-10 items-center justify-center rounded-md border border-[var(--border-strong)] bg-transparent px-4 text-sm font-medium text-[var(--fg-heading)] transition-colors hover:bg-[var(--bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fg-heading)]/25 disabled:opacity-40"
+              >
+                取消
+              </AlertDialog.Cancel>
+              <button
+                type="button"
+                disabled={categoryBusy}
+                onClick={() => void confirmDeleteCategory()}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md bg-[var(--danger-bg)] px-4 text-sm font-medium text-white transition-colors hover:bg-[var(--danger-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--danger-fg)]/40 disabled:opacity-55"
+              >
+                {categoryBusy ? (
                   <>
                     <Loader2 className="size-3.5 animate-spin" />
                     <span>删除中…</span>

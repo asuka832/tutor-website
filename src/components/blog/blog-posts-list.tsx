@@ -1,11 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Search, X } from "lucide-react";
-import {
-  BLOG_CATEGORIES,
-  type BlogCategory,
-  type BlogPostSummary,
-} from "@/lib/blog-content";
+import type { BlogCategory, BlogPostSummary } from "@/lib/blog-content";
 import {
   blogStrings,
   formatCategory,
@@ -20,19 +16,28 @@ export function BlogPostsList({ blogPosts }: { blogPosts: BlogPostSummary[] }) {
   const [selectedCategory, setSelectedCategory] = useState<"全部" | BlogCategory>("全部");
   const [query, setQuery] = useState("");
 
-  const categoryCounts = useMemo(() => {
-    const counts = new Map<"全部" | BlogCategory, number>();
+  const { categories, categoryCounts } = useMemo(() => {
+    const counts = new Map<string, number>();
     counts.set("全部", blogPosts.length);
+    const seen: string[] = [];
     for (const post of blogPosts) {
-      counts.set(post.category, (counts.get(post.category) ?? 0) + 1);
+      const cat = post.category.trim();
+      if (!cat) continue;
+      if (!counts.has(cat)) seen.push(cat);
+      counts.set(cat, (counts.get(cat) ?? 0) + 1);
     }
-    return counts;
+    return {
+      categories: ["全部", ...seen],
+      categoryCounts: counts,
+    };
   }, [blogPosts]);
+
+  const activeCategory = categories.includes(selectedCategory) ? selectedCategory : "全部";
 
   const filteredPosts = useMemo(() => {
     const q = query.trim().toLowerCase();
     return blogPosts.filter((post) => {
-      if (selectedCategory !== "全部" && post.category !== selectedCategory) return false;
+      if (activeCategory !== "全部" && post.category !== activeCategory) return false;
       if (!q) return true;
       return (
         post.title.toLowerCase().includes(q) ||
@@ -41,7 +46,7 @@ export function BlogPostsList({ blogPosts }: { blogPosts: BlogPostSummary[] }) {
         post.tags.some((t) => t.toLowerCase().includes(q))
       );
     });
-  }, [blogPosts, selectedCategory, query]);
+  }, [blogPosts, activeCategory, query]);
 
   const groupedByYear = useMemo(() => {
     const groups: { year: string; posts: BlogPostSummary[] }[] = [];
@@ -79,8 +84,8 @@ export function BlogPostsList({ blogPosts }: { blogPosts: BlogPostSummary[] }) {
             role="tablist"
             aria-label="文章分类筛选"
           >
-            {BLOG_CATEGORIES.map((category) => {
-              const active = selectedCategory === category;
+            {categories.map((category) => {
+              const active = activeCategory === category;
               const count = categoryCounts.get(category) ?? 0;
               return (
                 <button

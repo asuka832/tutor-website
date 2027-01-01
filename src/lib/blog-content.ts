@@ -1,4 +1,4 @@
-export type BlogCategory = "讲题笔记" | "生信与代码" | "生活随笔";
+export type BlogCategory = string;
 
 export type BlogPostBlock =
   | { type: "heading"; text: string }
@@ -42,11 +42,10 @@ export type BlogArticle = {
   next: PostLink | null;
 };
 
-export const BLOG_CATEGORIES: readonly ("全部" | BlogCategory)[] = [
-  "全部",
+export const DEFAULT_BLOG_CATEGORIES: readonly BlogCategory[] = [
+  "生活随笔",
   "讲题笔记",
   "生信与代码",
-  "生活随笔",
 ] as const;
 
 export const blogIdentity = {

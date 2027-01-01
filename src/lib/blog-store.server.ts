@@ -47,6 +47,7 @@ interface D1Prepared {
   bind(...values: unknown[]): D1Prepared;
   all<T>(): Promise<{ results: T[] }>;
   first<T>(): Promise<T | null>;
+  run(): Promise<{ success?: boolean }>;
 }
 
 interface BlogDB {
@@ -237,4 +238,44 @@ export async function deleteBlogPost(
     .bind(slug, updatedAt ?? null)
     .first();
   return row !== null;
+}
+
+export async function listBlogCategories(request: Request): Promise<string[]> {
+  const db = await database(request);
+  const { results } = await db
+    .prepare(`SELECT name FROM blog_categories ORDER BY sort_order ASC, created_at ASC, name ASC`)
+    .all<{ name: string }>();
+  return results.map((r) => r.name);
+}
+
+export async function createBlogCategory(
+  rawName: string,
+  request: Request,
+): Promise<{ category: string; created: boolean; categories: string[] }> {
+  const name = rawName.trim();
+  const db = await database(request);
+  const inserted = await db
+    .prepare(
+      `INSERT OR IGNORE INTO blog_categories (name, sort_order)
+       VALUES (?1, COALESCE((SELECT MAX(sort_order) FROM blog_categories), 0) + 1)
+       RETURNING name`,
+    )
+    .bind(name)
+    .first<{ name: string }>();
+  const categories = await listBlogCategories(request);
+  return { category: name, created: inserted !== null, categories };
+}
+
+export async function deleteBlogCategory(
+  rawName: string,
+  request: Request,
+): Promise<{ deleted: boolean; categories: string[] }> {
+  const name = rawName.trim();
+  const db = await database(request);
+  const removed = await db
+    .prepare(`DELETE FROM blog_categories WHERE name = ?1 RETURNING name`)
+    .bind(name)
+    .first<{ name: string }>();
+  const categories = await listBlogCategories(request);
+  return { deleted: removed !== null, categories };
 }

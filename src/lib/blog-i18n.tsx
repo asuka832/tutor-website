@@ -5,7 +5,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { BlogCategory } from "@/lib/blog-content";
 
 export type BlogLocale = "zh" | "en";
 
@@ -58,7 +57,7 @@ export function useBlogLocale() {
   return useContext(BlogLocaleContext);
 }
 
-const CATEGORY_EN: Record<"全部" | BlogCategory, string> = {
+const CATEGORY_EN: Record<string, string> = {
   全部: "All",
   讲题笔记: "Notes",
   生信与代码: "Bio & Code",
@@ -66,10 +65,10 @@ const CATEGORY_EN: Record<"全部" | BlogCategory, string> = {
 };
 
 export function formatCategory(
-  category: "全部" | BlogCategory,
+  category: string,
   locale: BlogLocale,
 ): string {
-  return locale === "en" ? CATEGORY_EN[category] : category;
+  return locale === "en" ? (CATEGORY_EN[category] ?? category) : category;
 }
 
 export function formatReadingTime(readingTime: string, locale: BlogLocale): string {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, RotateCcw } from "lucide-react";
+import { ArrowUpRight, Minus, Plus, RotateCcw } from "lucide-react";
 import type { BlogLocale } from "@/lib/blog-i18n";
 import type { BlogLink } from "@/lib/blog-links";
 
@@ -116,7 +116,7 @@ function buildSimulationData(items: GraphLinkItem[]): {
     avatarUrl: null,
     isCenter: true,
     isDemo: false,
-    r: 28,
+    r: 38,
     x: cx,
     y: cy,
     vx: 0,
@@ -124,12 +124,12 @@ function buildSimulationData(items: GraphLinkItem[]): {
   };
 
   const count = items.length;
-  const orbitR = Math.min(VIEW_W, VIEW_H) * 0.38;
+  const orbitR = Math.min(VIEW_W, VIEW_H) * 0.41;
   const idToIndex = new Map<string, number>();
 
   const peerNodes: SimNode[] = items.map((item, idx) => {
     const angle = (idx / Math.max(1, count)) * Math.PI * 2 - Math.PI / 2;
-    const jitter = (idx % 2 === 0 ? 1 : -1) * 16;
+    const jitter = (idx % 2 === 0 ? 1 : -1) * 18;
     idToIndex.set(item.id, idx + 1);
     return {
       id: item.id,
@@ -139,7 +139,7 @@ function buildSimulationData(items: GraphLinkItem[]): {
       avatarUrl: item.avatarUrl,
       isCenter: false,
       isDemo: Boolean(item.isDemo),
-      r: 21,
+      r: 29,
       x: cx + Math.cos(angle) * (orbitR + jitter),
       y: cy + Math.sin(angle) * (orbitR + jitter),
       vx: 0,
@@ -206,6 +206,8 @@ export function LinksGraph({
   const [, setTick] = useState(0);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [viewTransform, setViewTransform] = useState({ scale: 1.08, tx: -VIEW_W * 0.04, ty: -VIEW_H * 0.04 });
+  const transformRef = useRef(viewTransform);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragRef = useRef<{
@@ -214,7 +216,29 @@ export function LinksGraph({
     startX: number;
     startY: number;
   } | null>(null);
+  const panRef = useRef<{
+    startClientX: number;
+    startClientY: number;
+    startTx: number;
+    startTy: number;
+  } | null>(null);
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchRef = useRef<{
+    dist: number;
+    scale: number;
+    tx: number;
+    ty: number;
+    midX: number;
+    midY: number;
+  } | null>(null);
   const energyRef = useRef(1);
+
+  const applyTransform = (next: { scale: number; tx: number; ty: number }) => {
+    const clampedScale = Math.max(0.45, Math.min(2.6, next.scale));
+    const val = { scale: clampedScale, tx: next.tx, ty: next.ty };
+    transformRef.current = val;
+    setViewTransform(val);
+  };
 
   useEffect(() => {
     nodesRef.current = initialNodes.map((n) => ({ ...n }));
@@ -241,7 +265,7 @@ export function LinksGraph({
             const dy = nodes[j].y - nodes[i].y;
             const distSq = Math.max(120, dx * dx + dy * dy);
             const dist = Math.sqrt(distSq);
-            const force = 3800 / distSq;
+            const force = 5400 / distSq;
             const fx = (dx / dist) * force;
             const fy = (dy / dist) * force;
             nodes[i].vx -= fx;
@@ -258,8 +282,8 @@ export function LinksGraph({
           const dx = b.x - a.x;
           const dy = b.y - a.y;
           const dist = Math.max(1, Math.sqrt(dx * dx + dy * dy));
-          const targetDist = edge.secondary ? 195 : 165;
-          const stiffness = edge.secondary ? 0.01 : 0.025;
+          const targetDist = edge.secondary ? 215 : 178;
+          const stiffness = edge.secondary ? 0.01 : 0.024;
           const pull = (dist - targetDist) * stiffness;
           const fx = (dx / dist) * pull;
           const fy = (dy / dist) * pull;
@@ -308,7 +332,29 @@ export function LinksGraph({
     return () => cancelAnimationFrame(rafId);
   }, [edges]);
 
-  function toSvgPoint(clientX: number, clientY: number): { x: number; y: number } {
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = svg.getBoundingClientRect();
+      const svgX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * VIEW_W;
+      const svgY = ((e.clientY - rect.top) / Math.max(1, rect.height)) * VIEW_H;
+      const factor = Math.exp(-e.deltaY * 0.0014);
+      const cur = transformRef.current;
+      const nextScale = Math.max(0.45, Math.min(2.6, cur.scale * factor));
+      const ratio = nextScale / cur.scale;
+      applyTransform({
+        scale: nextScale,
+        tx: svgX - (svgX - cur.tx) * ratio,
+        ty: svgY - (svgY - cur.ty) * ratio,
+      });
+    };
+    svg.addEventListener("wheel", onWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", onWheel);
+  }, []);
+
+  function toViewportPoint(clientX: number, clientY: number): { x: number; y: number } {
     const svg = svgRef.current;
     if (!svg) return { x: VIEW_W / 2, y: VIEW_H / 2 };
     const rect = svg.getBoundingClientRect();
@@ -318,31 +364,124 @@ export function LinksGraph({
     };
   }
 
+  function toGraphPoint(clientX: number, clientY: number): { x: number; y: number } {
+    const vp = toViewportPoint(clientX, clientY);
+    const { scale, tx, ty } = transformRef.current;
+    return {
+      x: (vp.x - tx) / scale,
+      y: (vp.y - ty) / scale,
+    };
+  }
+
+  function zoomBy(factor: number) {
+    const cur = transformRef.current;
+    const nextScale = Math.max(0.45, Math.min(2.6, cur.scale * factor));
+    const ratio = nextScale / cur.scale;
+    const cx = VIEW_W / 2;
+    const cy = VIEW_H / 2;
+    applyTransform({
+      scale: nextScale,
+      tx: cx - (cx - cur.tx) * ratio,
+      ty: cy - (cy - cur.ty) * ratio,
+    });
+  }
+
+  function handleCanvasPointerDown(e: React.PointerEvent<SVGSVGElement>) {
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointersRef.current.size === 2) {
+      dragRef.current = null;
+      panRef.current = null;
+      const pts = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const mid = toViewportPoint((pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2);
+      pinchRef.current = {
+        dist: Math.max(10, dist),
+        scale: transformRef.current.scale,
+        tx: transformRef.current.tx,
+        ty: transformRef.current.ty,
+        midX: mid.x,
+        midY: mid.y,
+      };
+      return;
+    }
+    if (pointersRef.current.size === 1) {
+      panRef.current = {
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        startTx: transformRef.current.tx,
+        startTy: transformRef.current.ty,
+      };
+    }
+  }
+
   function handlePointerDown(index: number, e: React.PointerEvent<SVGGElement>) {
     e.stopPropagation();
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointersRef.current.size >= 2) {
+      dragRef.current = null;
+      return;
+    }
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
-    const pt = toSvgPoint(e.clientX, e.clientY);
+    const pt = toGraphPoint(e.clientX, e.clientY);
     dragRef.current = { index, moved: false, startX: pt.x, startY: pt.y };
     energyRef.current = 1;
   }
 
   function handlePointerMove(e: React.PointerEvent<SVGSVGElement>) {
-    const drag = dragRef.current;
-    if (!drag) return;
-    const pt = toSvgPoint(e.clientX, e.clientY);
-    if (Math.hypot(pt.x - drag.startX, pt.y - drag.startY) > 4) {
-      drag.moved = true;
+    if (pointersRef.current.has(e.pointerId)) {
+      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
-    const node = nodesRef.current[drag.index];
-    if (!node) return;
-    const pad = node.r + 18;
-    node.x = Math.max(pad, Math.min(VIEW_W - pad, pt.x));
-    node.y = Math.max(pad, Math.min(VIEW_H - pad - 14, pt.y));
-    energyRef.current = 1;
-    setTick((t) => (t + 1) % 100000);
+
+    if (pointersRef.current.size === 2 && pinchRef.current) {
+      const pts = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const pinch = pinchRef.current;
+      const nextScale = Math.max(0.45, Math.min(2.6, pinch.scale * (dist / pinch.dist)));
+      const ratio = nextScale / pinch.scale;
+      applyTransform({
+        scale: nextScale,
+        tx: pinch.midX - (pinch.midX - pinch.tx) * ratio,
+        ty: pinch.midY - (pinch.midY - pinch.ty) * ratio,
+      });
+      return;
+    }
+
+    const drag = dragRef.current;
+    if (drag) {
+      const pt = toGraphPoint(e.clientX, e.clientY);
+      if (Math.hypot(pt.x - drag.startX, pt.y - drag.startY) > 4) {
+        drag.moved = true;
+      }
+      const node = nodesRef.current[drag.index];
+      if (!node) return;
+      const pad = node.r + 18;
+      node.x = Math.max(pad, Math.min(VIEW_W - pad, pt.x));
+      node.y = Math.max(pad, Math.min(VIEW_H - pad - 14, pt.y));
+      energyRef.current = 1;
+      setTick((t) => (t + 1) % 100000);
+      return;
+    }
+
+    const pan = panRef.current;
+    if (pan && svgRef.current) {
+      const rect = svgRef.current.getBoundingClientRect();
+      const dx = ((e.clientX - pan.startClientX) / Math.max(1, rect.width)) * VIEW_W;
+      const dy = ((e.clientY - pan.startClientY) / Math.max(1, rect.height)) * VIEW_H;
+      applyTransform({
+        scale: transformRef.current.scale,
+        tx: pan.startTx + dx,
+        ty: pan.startTy + dy,
+      });
+    }
   }
 
   function handlePointerUp(e: React.PointerEvent<SVGSVGElement>) {
+    pointersRef.current.delete(e.pointerId);
+    if (pointersRef.current.size < 2) {
+      pinchRef.current = null;
+    }
+    panRef.current = null;
+
     const drag = dragRef.current;
     if (!drag) return;
     dragRef.current = null;
@@ -355,13 +494,13 @@ export function LinksGraph({
         }
       }
     }
-    void e;
   }
 
   function resetLayout() {
     nodesRef.current = buildSimulationData(activeItems).nodes;
     energyRef.current = 1;
     setSelectedId(null);
+    applyTransform({ scale: 1.08, tx: -VIEW_W * 0.04, ty: -VIEW_H * 0.04 });
     setTick((t) => t + 1);
   }
 
@@ -384,25 +523,44 @@ export function LinksGraph({
   return (
     <div className="space-y-3">
       <div className="relative overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/65">
-        <button
-          type="button"
-          onClick={resetLayout}
-          title={locale === "zh" ? "重置布局" : "Reset layout"}
-          aria-label={locale === "zh" ? "重置布局" : "Reset layout"}
-          className="absolute top-2.5 right-2.5 z-10 inline-flex size-7 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/80 text-[var(--fg-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--fg-heading)]"
-        >
-          <RotateCcw className="size-3.5" />
-        </button>
+        <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => zoomBy(1.22)}
+            title={locale === "zh" ? "放大" : "Zoom in"}
+            aria-label={locale === "zh" ? "放大" : "Zoom in"}
+            className="inline-flex size-7 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/85 text-[var(--fg-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--fg-heading)]"
+          >
+            <Plus className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => zoomBy(0.82)}
+            title={locale === "zh" ? "缩小" : "Zoom out"}
+            aria-label={locale === "zh" ? "缩小" : "Zoom out"}
+            className="inline-flex size-7 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/85 text-[var(--fg-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--fg-heading)]"
+          >
+            <Minus className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={resetLayout}
+            title={locale === "zh" ? "重置视图" : "Reset view"}
+            aria-label={locale === "zh" ? "重置视图" : "Reset view"}
+            className="inline-flex size-7 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/85 text-[var(--fg-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--fg-heading)]"
+          >
+            <RotateCcw className="size-3.5" />
+          </button>
+        </div>
 
         <svg
           ref={svgRef}
           viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
+          onPointerDown={handleCanvasPointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          onPointerCancel={() => {
-            dragRef.current = null;
-          }}
-          className="block h-[380px] w-full touch-none select-none sm:h-[460px]"
+          onPointerCancel={handlePointerUp}
+          className="block h-[380px] w-full cursor-grab touch-none select-none active:cursor-grabbing sm:h-[460px]"
         >
           <defs>
             {nodes.map((node) =>
@@ -413,6 +571,8 @@ export function LinksGraph({
               ) : null,
             )}
           </defs>
+
+          <g transform={`translate(${viewTransform.tx}, ${viewTransform.ty}) scale(${viewTransform.scale})`}>
 
           {/* Edges */}
           <g>
@@ -484,7 +644,7 @@ export function LinksGraph({
                     <text
                       textAnchor="middle"
                       dominantBaseline="central"
-                      fontSize={node.isCenter ? 12 : 11}
+                      fontSize={node.isCenter ? 16 : 14}
                       fontWeight={node.isCenter ? 700 : 500}
                       className="pointer-events-none font-mono"
                       fill={node.isCenter ? "var(--bg-canvas)" : "var(--fg-heading)"}
@@ -494,18 +654,19 @@ export function LinksGraph({
                   )}
 
                   <text
-                    y={node.r + 16}
+                    y={node.r + 18}
                     textAnchor="middle"
-                    fontSize={12}
+                    fontSize={13}
                     className="pointer-events-none font-mono"
                     fill="var(--fg-heading)"
-                    opacity={isFocused || node.isCenter ? 0.95 : 0.72}
+                    opacity={isFocused || node.isCenter ? 0.95 : 0.78}
                   >
                     {node.label}
                   </text>
                 </g>
               );
             })}
+          </g>
           </g>
         </svg>
       </div>

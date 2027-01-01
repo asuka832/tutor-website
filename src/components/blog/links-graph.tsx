@@ -99,7 +99,7 @@ export const DEMO_GRAPH_LINKS: GraphLinkItem[] = [
 ];
 
 const VIEW_W = 680;
-const VIEW_H = 420;
+const VIEW_H = 440;
 
 function buildSimulationData(items: GraphLinkItem[]): {
   nodes: SimNode[];
@@ -116,7 +116,7 @@ function buildSimulationData(items: GraphLinkItem[]): {
     avatarUrl: null,
     isCenter: true,
     isDemo: false,
-    r: 25,
+    r: 28,
     x: cx,
     y: cy,
     vx: 0,
@@ -124,12 +124,12 @@ function buildSimulationData(items: GraphLinkItem[]): {
   };
 
   const count = items.length;
-  const orbitR = Math.min(VIEW_W, VIEW_H) * 0.31;
+  const orbitR = Math.min(VIEW_W, VIEW_H) * 0.38;
   const idToIndex = new Map<string, number>();
 
   const peerNodes: SimNode[] = items.map((item, idx) => {
     const angle = (idx / Math.max(1, count)) * Math.PI * 2 - Math.PI / 2;
-    const jitter = (idx % 2 === 0 ? 1 : -1) * 14;
+    const jitter = (idx % 2 === 0 ? 1 : -1) * 16;
     idToIndex.set(item.id, idx + 1);
     return {
       id: item.id,
@@ -139,7 +139,7 @@ function buildSimulationData(items: GraphLinkItem[]): {
       avatarUrl: item.avatarUrl,
       isCenter: false,
       isDemo: Boolean(item.isDemo),
-      r: 17,
+      r: 21,
       x: cx + Math.cos(angle) * (orbitR + jitter),
       y: cy + Math.sin(angle) * (orbitR + jitter),
       vx: 0,
@@ -241,7 +241,7 @@ export function LinksGraph({
             const dy = nodes[j].y - nodes[i].y;
             const distSq = Math.max(120, dx * dx + dy * dy);
             const dist = Math.sqrt(distSq);
-            const force = 2600 / distSq;
+            const force = 3800 / distSq;
             const fx = (dx / dist) * force;
             const fy = (dy / dist) * force;
             nodes[i].vx -= fx;
@@ -258,8 +258,8 @@ export function LinksGraph({
           const dx = b.x - a.x;
           const dy = b.y - a.y;
           const dist = Math.max(1, Math.sqrt(dx * dx + dy * dy));
-          const targetDist = edge.secondary ? 150 : 128;
-          const stiffness = edge.secondary ? 0.012 : 0.028;
+          const targetDist = edge.secondary ? 195 : 165;
+          const stiffness = edge.secondary ? 0.01 : 0.025;
           const pull = (dist - targetDist) * stiffness;
           const fx = (dx / dist) * pull;
           const fy = (dy / dist) * pull;
@@ -281,7 +281,7 @@ export function LinksGraph({
             node.vy = 0;
             continue;
           }
-          const gravity = node.isCenter ? 0.045 : 0.008;
+          const gravity = node.isCenter ? 0.045 : 0.004;
           node.vx += (cx - node.x) * gravity;
           node.vy += (cy - node.y) * gravity;
           node.vx *= 0.84;
@@ -384,18 +384,6 @@ export function LinksGraph({
   return (
     <div className="space-y-3">
       <div className="relative overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/65">
-        <div className="pointer-events-none absolute top-3 left-3.5 z-10 flex items-center gap-2 font-mono text-[11px] text-[var(--fg-muted)]">
-          <span>
-            {isDemoMode
-              ? locale === "zh"
-                ? "示例星系 · 添加真实友链后自动替换"
-                : "Preview Graph · Add real links in /write"
-              : locale === "zh"
-                ? `${links.length} 个邻居 · 拖拽节点或点击访问`
-                : `${links.length} neighbors · Drag nodes or click to visit`}
-          </span>
-        </div>
-
         <button
           type="button"
           onClick={resetLayout}
@@ -414,7 +402,7 @@ export function LinksGraph({
           onPointerCancel={() => {
             dragRef.current = null;
           }}
-          className="block h-[330px] w-full touch-none select-none sm:h-[400px]"
+          className="block h-[380px] w-full touch-none select-none sm:h-[460px]"
         >
           <defs>
             {nodes.map((node) =>
@@ -506,12 +494,12 @@ export function LinksGraph({
                   )}
 
                   <text
-                    y={node.r + 14}
+                    y={node.r + 16}
                     textAnchor="middle"
-                    fontSize={11}
+                    fontSize={12}
                     className="pointer-events-none font-mono"
                     fill="var(--fg-heading)"
-                    opacity={isFocused || node.isCenter ? 0.95 : 0.68}
+                    opacity={isFocused || node.isCenter ? 0.95 : 0.72}
                   >
                     {node.label}
                   </text>

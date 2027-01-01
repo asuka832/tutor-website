@@ -1,8 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { BlogHome } from "@/components/blog/blog-home";
 import { BlogShell } from "@/components/blog/blog-layout";
+import { loadBlogIndex } from "@/lib/blog-loaders";
 
 export const Route = createFileRoute("/")({
+  loader: () => loadBlogIndex(),
+  gcTime: 0,
+  headers: () => ({ "cache-control": "no-store" }),
   head: () => ({
     meta: [
       { title: "Major" },
@@ -18,7 +22,7 @@ export const Route = createFileRoute("/")({
 function Home() {
   return (
     <BlogShell>
-      <BlogHome />
+      <BlogHome blogPosts={Route.useLoaderData()} />
     </BlogShell>
   );
 }

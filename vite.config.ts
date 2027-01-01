@@ -142,6 +142,24 @@ function authPopupPlugin(): Plugin {
   };
 }
 
+// Vite runs outside Workers. Use the same local D1 database as Wrangler, never production.
+function localBlogD1(): Plugin {
+  return {
+    name: "blog:local-d1",
+    apply: "serve",
+    async configureServer(server) {
+      const { getPlatformProxy } = await import("wrangler");
+      const proxy = await getPlatformProxy({ configPath: "wrangler.json", remoteBindings: false });
+      const runtime = globalThis as typeof globalThis & { __blogDevDB?: unknown };
+      runtime.__blogDevDB = proxy.env.DB;
+      server.httpServer?.once("close", () => {
+        if (runtime.__blogDevDB === proxy.env.DB) delete runtime.__blogDevDB;
+        void proxy.dispose();
+      });
+    },
+  };
+}
+
 // `0.0.0.0:8080` is the live-preview contract — don't change host/port.
 // The dev server starts once `src/router.tsx` and `src/routes/` exist — see
 // AGENTS.md § "First scaffold".
@@ -158,6 +176,7 @@ export default defineConfig(({ command, isPreview }) => ({
   },
   resolve: { tsconfigPaths: true },
   plugins: [
+    localBlogD1(),
     pgliteBootstrapPlugin(),
     // Before tanstackStart so /auth/popup never falls through to the SPA.
     authPopupPlugin(),

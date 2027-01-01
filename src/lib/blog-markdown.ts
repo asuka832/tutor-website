@@ -4,7 +4,7 @@ import type { BlogPostBlock } from "@/lib/blog-content";
  * Lightweight Markdown -> BlogPostBlock[] parser for mobile-friendly authoring.
  * Supports:
  *   - `#` / `##` / `###` headings
- *   - `>` blockquotes
+ *   - `>` blockquotes and `> [!NOTE] Title` callouts
  *   - `-` / `*` bullet lists
  *   - fenced ```lang code blocks
  *   - blank-line separated paragraphs
@@ -59,10 +59,16 @@ export function parseMarkdownToBlocks(markdown: string): BlogPostBlock[] {
         quoteLines.push(lines[i].trim().replace(/^>\s?/, ""));
         i += 1;
       }
-      blocks.push({
-        type: "quote",
-        text: quoteLines.join(" ").trim(),
-      });
+      const note = quoteLines[0].match(/^\[!NOTE\](?:\s+(.*))?$/i);
+      if (note) {
+        blocks.push({
+          type: "callout",
+          title: note[1]?.trim(),
+          body: quoteLines.slice(1).join(" ").trim(),
+        });
+      } else {
+        blocks.push({ type: "quote", text: quoteLines.join(" ").trim() });
+      }
       continue;
     }
 

@@ -1,15 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
-import { type BlogPostBlock } from "@/lib/blog-content";
+import type { BlogArticle, BlogPostBlock } from "@/lib/blog-content";
 import {
   blogStrings,
   formatCategory,
   formatReadingTime,
   useBlogLocale,
 } from "@/lib/blog-i18n";
-import { useBlogPosts } from "@/lib/use-blog-posts";
 
-function PostBlockRenderer({ block }: { block: BlogPostBlock }) {
+export function PostBlockRenderer({ block }: { block: BlogPostBlock }) {
   if (block.type === "heading") {
     return (
       <h2 className="mt-10 mb-4 text-lg font-semibold tracking-tight text-[var(--fg-heading)] sm:text-xl">
@@ -42,8 +41,8 @@ function PostBlockRenderer({ block }: { block: BlogPostBlock }) {
   if (block.type === "list") {
     return (
       <ul className="my-5 space-y-2 pl-5 text-[15px] leading-[1.85] text-[var(--fg-body)]">
-        {block.items.map((item) => (
-          <li key={item} className="list-disc marker:text-[var(--fg-subtle)]">
+        {block.items.map((item, index) => (
+          <li key={index} className="list-disc marker:text-[var(--fg-subtle)]">
             {item}
           </li>
         ))}
@@ -80,24 +79,10 @@ function PostBlockRenderer({ block }: { block: BlogPostBlock }) {
   );
 }
 
-export function BlogPostDetail({ slug }: { slug: string }) {
-  const { posts, loading } = useBlogPosts();
+export function BlogPostDetail({ slug, article }: { slug: string; article: BlogArticle | null }) {
   const { locale } = useBlogLocale();
   const t = blogStrings[locale];
-  const idx = posts.findIndex((p) => p.slug === slug);
-  const post = idx >= 0 ? posts[idx] : undefined;
-  const prev = idx > 0 ? posts[idx - 1] : null;
-  const next = idx >= 0 && idx < posts.length - 1 ? posts[idx + 1] : null;
-
-  if (!post && loading) {
-    return (
-      <div className="mx-auto max-w-[680px] px-6 py-24 text-sm text-[var(--fg-muted)]">
-        {t.loadingPost}
-      </div>
-    );
-  }
-
-  if (!post) {
+  if (!article) {
     return (
       <div className="mx-auto max-w-[680px] px-6 py-24">
         <p className="font-mono text-xs text-[var(--fg-muted)]">404</p>
@@ -122,6 +107,7 @@ export function BlogPostDetail({ slug }: { slug: string }) {
     );
   }
 
+  const { post, prev, next } = article;
   return (
     <article className="mx-auto max-w-[680px] px-6 pt-12 pb-24 sm:pt-16">
       <header className="border-b border-[var(--border-hairline)] pb-8">

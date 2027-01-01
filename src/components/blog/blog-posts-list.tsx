@@ -4,7 +4,7 @@ import { Search, X } from "lucide-react";
 import {
   BLOG_CATEGORIES,
   type BlogCategory,
-  type BlogPost,
+  type BlogPostSummary,
 } from "@/lib/blog-content";
 import {
   blogStrings,
@@ -12,11 +12,9 @@ import {
   formatReadingTime,
   useBlogLocale,
 } from "@/lib/blog-i18n";
-import { useBlogPosts } from "@/lib/use-blog-posts";
 import { cn } from "@/lib/utils";
 
-export function BlogPostsList() {
-  const { posts: blogPosts } = useBlogPosts();
+export function BlogPostsList({ blogPosts }: { blogPosts: BlogPostSummary[] }) {
   const { locale } = useBlogLocale();
   const t = blogStrings[locale];
   const [selectedCategory, setSelectedCategory] = useState<"全部" | BlogCategory>("全部");
@@ -46,7 +44,7 @@ export function BlogPostsList() {
   }, [blogPosts, selectedCategory, query]);
 
   const groupedByYear = useMemo(() => {
-    const groups: { year: string; posts: BlogPost[] }[] = [];
+    const groups: { year: string; posts: BlogPostSummary[] }[] = [];
     for (const post of filteredPosts) {
       const existing = groups.find((g) => g.year === post.year);
       if (existing) {
@@ -181,6 +179,8 @@ export function BlogPostsList() {
               </section>
             ))}
           </div>
+        ) : blogPosts.length === 0 ? (
+          <p className="py-16 text-center text-sm text-[var(--fg-muted)]">{t.noPosts}</p>
         ) : (
           <div className="py-16 text-center">
             <p className="text-sm text-[var(--fg-muted)]">{t.emptyPosts}</p>

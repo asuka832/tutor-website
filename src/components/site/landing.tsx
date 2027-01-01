@@ -349,7 +349,7 @@ function NotesAndBookingSection() {
 
         {/* Clean 2x2 Editorial Sample Notes Grid */}
         <Reveal delayMs={60}>
-          <div className="mt-10 grid gap-4 md:grid-cols-2">
+          <div id="subjects" className="mt-10 grid scroll-mt-24 gap-4 md:grid-cols-2">
             {localizedNotes.map((item) => {
               const metric = overview?.notes[item.index as NoteIndex];
               return (

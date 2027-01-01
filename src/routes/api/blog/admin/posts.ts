@@ -6,13 +6,23 @@ const JSON_HEADERS = {
   "cache-control": "no-store",
 };
 
-const upsertPostSchema = z.object({
-  slug: z.string().max(80).optional(),
+const savePostSchema = z.object({
+  slug: z.string().min(1).max(80).optional(),
+  updatedAt: z.string().max(40).optional(),
   title: z.string().trim().min(1, "请填写文章标题").max(120, "标题太长了"),
-  date: z.string().max(20).optional(),
+  date: z.iso.date("请填写有效的发布日期").optional(),
   category: z.enum(["讲题笔记", "生信与代码", "生活随笔"]).default("生活随笔"),
   tags: z.array(z.string().max(24)).max(8).optional(),
   summary: z.string().max(240).optional(),
+  featured: z.boolean().optional(),
+  relatedTutoring: z
+    .object({
+      label: z.string().trim().min(1, "请填写家教入口标题").max(120),
+      description: z.string().trim().max(240),
+      hash: z.enum(["notes", "subjects", "contact", "profile", "labs"]).optional(),
+    })
+    .nullable()
+    .optional(),
   markdown: z.string().trim().min(1, "请填写文章正文").max(100000, "正文过长"),
 });
 
@@ -20,15 +30,14 @@ export const Route = createFileRoute("/api/blog/admin/posts")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { verifyAdminRequest, unauthorizedJson } = await import(
-          "@/lib/tutoring-admin-auth.server"
-        );
+        const { verifyAdminRequest, unauthorizedJson } =
+          await import("@/lib/tutoring-admin-auth.server");
         if (!(await verifyAdminRequest(request))) {
           return unauthorizedJson();
         }
         try {
-          const { listCustomBlogPosts } = await import("@/lib/blog-store.server");
-          const posts = await listCustomBlogPosts(request);
+          const { listAdminPosts } = await import("@/lib/blog-store.server");
+          const posts = await listAdminPosts(request);
           return new Response(JSON.stringify({ posts }), {
             status: 200,
             headers: JSON_HEADERS,
@@ -43,9 +52,8 @@ export const Route = createFileRoute("/api/blog/admin/posts")({
       },
 
       POST: async ({ request }) => {
-        const { verifyAdminRequest, unauthorizedJson } = await import(
-          "@/lib/tutoring-admin-auth.server"
-        );
+        const { verifyAdminRequest, unauthorizedJson } =
+          await import("@/lib/tutoring-admin-auth.server");
         if (!(await verifyAdminRequest(request))) {
           return unauthorizedJson();
         }
@@ -60,7 +68,7 @@ export const Route = createFileRoute("/api/blog/admin/posts")({
           });
         }
 
-        const parsed = upsertPostSchema.safeParse(payload);
+        const parsed = savePostSchema.safeParse(payload);
         if (!parsed.success) {
           return new Response(
             JSON.stringify({
@@ -71,8 +79,17 @@ export const Route = createFileRoute("/api/blog/admin/posts")({
         }
 
         try {
-          const { upsertBlogPost } = await import("@/lib/blog-store.server");
-          const post = await upsertBlogPost(parsed.data, request);
+          const { saveBlogPost } = await import("@/lib/blog-store.server");
+          const post = await saveBlogPost(parsed.data, request);
+          if (!post) {
+            return Response.json(
+              { error: "文章已被修改或删除，请刷新文章列表后重试。" },
+              {
+                status: 409,
+                headers: JSON_HEADERS,
+              },
+            );
+          }
           return new Response(JSON.stringify({ post }), {
             status: 200,
             headers: JSON_HEADERS,

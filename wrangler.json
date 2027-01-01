@@ -1,0 +1,14 @@
+{
+  "name": "major-tutor",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-12-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "major-tutor-db",
+      "database_id": "7c4baf2d-08e1-40ba-bc62-94fa3f58b545",
+      "migrations_dir": "d1/migrations"
+    }
+  ]
+}

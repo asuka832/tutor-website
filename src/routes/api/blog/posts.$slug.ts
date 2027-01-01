@@ -10,24 +10,24 @@ export const Route = createFileRoute("/api/blog/posts/$slug")({
     handlers: {
       GET: async ({ params, request }) => {
         try {
-          const { getMergedBlogPostBySlug } = await import("@/lib/blog-store.server");
-          const post = await getMergedBlogPostBySlug(params.slug, request);
-          if (!post) {
+          const { getBlogArticle } = await import("@/lib/blog-store.server");
+          const article = await getBlogArticle(params.slug, request);
+          if (!article) {
             return new Response(JSON.stringify({ error: "未找到该文章" }), {
               status: 404,
               headers: JSON_HEADERS,
             });
           }
-          return new Response(JSON.stringify({ post }), {
+          return new Response(JSON.stringify(article), {
             status: 200,
             headers: JSON_HEADERS,
           });
         } catch (err) {
           console.error("[api/blog/posts/$slug] GET failed:", err);
-          return new Response(
-            JSON.stringify({ error: "加载文章失败" }),
-            { status: 500, headers: JSON_HEADERS },
-          );
+          return new Response(JSON.stringify({ error: "加载文章失败" }), {
+            status: 500,
+            headers: JSON_HEADERS,
+          });
         }
       },
     },

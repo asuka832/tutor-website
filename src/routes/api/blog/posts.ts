@@ -10,18 +10,21 @@ export const Route = createFileRoute("/api/blog/posts")({
     handlers: {
       GET: async ({ request }) => {
         try {
-          const { listAllBlogPosts } = await import("@/lib/blog-store.server");
-          const posts = await listAllBlogPosts(request);
+          const { listBlogIndex, listBlogPosts } = await import("@/lib/blog-store.server");
+          const posts =
+            new URL(request.url).searchParams.get("view") === "index"
+              ? await listBlogIndex(request)
+              : await listBlogPosts(request);
           return new Response(JSON.stringify({ posts }), {
             status: 200,
             headers: JSON_HEADERS,
           });
         } catch (err) {
           console.error("[api/blog/posts] GET failed:", err);
-          return new Response(
-            JSON.stringify({ error: "加载文章列表失败" }),
-            { status: 500, headers: JSON_HEADERS },
-          );
+          return new Response(JSON.stringify({ error: "加载文章列表失败" }), {
+            status: 500,
+            headers: JSON_HEADERS,
+          });
         }
       },
     },

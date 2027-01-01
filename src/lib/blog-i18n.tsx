@@ -105,7 +105,7 @@ export const blogStrings = {
     clearSearch: "清空搜索关键词",
     emptyPosts: "没有找到匹配的文章。",
     resetFilters: "清空筛选条件",
-    loadingPost: "正在加载文章…",
+    noPosts: "还没有发布文章。",
     postNotFoundTitle: "找不到这篇文章",
     postNotFoundDesc: (slug: string) =>
       `没有找到路径为「${slug}」的文章，可能已更名或尚未发布。`,
@@ -146,7 +146,7 @@ export const blogStrings = {
     clearSearch: "Clear search",
     emptyPosts: "No matching posts found.",
     resetFilters: "Reset filters",
-    loadingPost: "Loading post…",
+    noPosts: "No posts published yet.",
     postNotFoundTitle: "Post not found",
     postNotFoundDesc: (slug: string) =>
       `No entry matches “${slug}”. It may have been moved or removed.`,

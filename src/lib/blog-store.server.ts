@@ -1,308 +1,240 @@
-import {
-  blogPosts as STATIC_BLOG_POSTS,
-  type BlogCategory,
-  type BlogPost,
-} from "@/lib/blog-content";
+import type {
+  BlogArticle,
+  BlogCategory,
+  BlogPost,
+  BlogPostRecord,
+  BlogPostSummary,
+} from "./blog-content.ts";
 import {
   estimateReadingTime,
   extractSummary,
   makeSlug,
   parseMarkdownToBlocks,
-} from "@/lib/blog-markdown";
+} from "./blog-markdown.ts";
 
-export type CustomBlogPostRecord = {
-  slug: string;
-  title: string;
-  date: string;
-  category: BlogCategory;
-  tags: string[];
-  summary: string;
-  markdown: string;
-  readingTime: string;
-  createdAt: string;
-  updatedAt: string;
-};
-
-export type UpsertBlogPostInput = {
+type SavePostInput = {
   slug?: string;
+  updatedAt?: string;
   title: string;
   date?: string;
   category: BlogCategory;
   tags?: string[];
   summary?: string;
   markdown: string;
+  featured?: boolean;
+  relatedTutoring?: BlogPost["relatedTutoring"] | null;
 };
 
-type BlogPostRow = {
+type SummaryRow = {
   slug: string;
   title: string;
   date: string;
-  category: string;
+  category: BlogCategory;
   tags_json: string;
   summary: string;
-  markdown: string;
   reading_time: string;
-  created_at: string | Date;
-  updated_at: string | Date;
+  featured: number;
+  related_tutoring_json: string | null;
+};
+
+type PostRow = SummaryRow & {
+  markdown: string;
+  created_at: string;
+  updated_at: string;
 };
 
 interface D1Prepared {
   bind(...values: unknown[]): D1Prepared;
-  all<T = Record<string, unknown>>(): Promise<{ results?: T[] }>;
-  first<T = Record<string, unknown>>(): Promise<T | null>;
-  run(): Promise<unknown>;
+  all<T>(): Promise<{ results: T[] }>;
+  first<T>(): Promise<T | null>;
 }
 
-interface D1Like {
+interface BlogDB {
   prepare(query: string): D1Prepared;
 }
 
-async function getD1FromRequest(request?: Request): Promise<D1Like | null> {
-  const cfEnv = (
-    request as
-      | (Request & { runtime?: { cloudflare?: { env?: { DB?: D1Like } } } })
-      | undefined
-  )?.runtime?.cloudflare?.env;
-  if (cfEnv?.DB && typeof cfEnv.DB.prepare === "function") {
-    return cfEnv.DB;
-  }
-  const globalEnv = (
-    globalThis as typeof globalThis & { __env__?: { DB?: D1Like } }
-  ).__env__;
-  if (globalEnv?.DB && typeof globalEnv.DB.prepare === "function") {
-    return globalEnv.DB;
-  }
-  try {
-    const cfWorkersId = "cloudflare:" + "workers";
-    const mod = (await import(/* @vite-ignore */ cfWorkersId)) as {
-      env?: { DB?: D1Like };
-    };
-    if (mod?.env?.DB && typeof mod.env.DB.prepare === "function") {
-      return mod.env.DB;
+async function database(request: Request): Promise<BlogDB> {
+  const runtime = (
+    request as Request & {
+      runtime?: { cloudflare?: { env?: { DB?: BlogDB } } };
     }
-  } catch {
-    /* not running inside Cloudflare Workers runtime */
-  }
-  return null;
+  ).runtime;
+  const db =
+    runtime?.cloudflare?.env?.DB ??
+    (globalThis as typeof globalThis & { __blogDevDB?: BlogDB }).__blogDevDB;
+  if (db) return db;
+
+  // Some SSR adapters clone the request, dropping Nitro's runtime property.
+  const workers = "cloudflare:" + "workers";
+  const { env } = (await import(/* @vite-ignore */ workers)) as { env?: { DB?: BlogDB } };
+  if (!env?.DB) throw new Error("Missing D1 binding DB");
+  return env.DB;
 }
 
-const d1BlogReady = new WeakSet<D1Like>();
+const order = "date DESC, created_at DESC, slug ASC";
+const summaryColumns =
+  "slug, title, date, category, tags_json, summary, reading_time, featured, related_tutoring_json";
+const postColumns = `${summaryColumns}, markdown, created_at, updated_at`;
 
-async function ensureD1BlogTable(db: D1Like): Promise<void> {
-  if (d1BlogReady.has(db)) return;
-  await db
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS blog_posts (
-        slug TEXT PRIMARY KEY,
-        title TEXT NOT NULL,
-        date TEXT NOT NULL,
-        category TEXT NOT NULL DEFAULT '生活随笔',
-        tags_json TEXT NOT NULL DEFAULT '[]',
-        summary TEXT NOT NULL DEFAULT '',
-        markdown TEXT NOT NULL,
-        reading_time TEXT NOT NULL DEFAULT '2 分钟',
-        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-      )`,
-    )
-    .run();
-  d1BlogReady.add(db);
-}
-
-function normalizeCategory(raw: string): BlogCategory {
-  if (raw === "讲题笔记" || raw === "生信与代码" || raw === "生活随笔") {
-    return raw;
-  }
-  return "生活随笔";
-}
-
-function parseTags(raw: string): string[] {
-  try {
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      return parsed.map((v) => String(v).trim()).filter(Boolean);
-    }
-  } catch {
-    /* ignore */
-  }
-  return [];
-}
-
-function toIso(v: string | Date): string {
-  if (v instanceof Date) return v.toISOString();
-  return String(v);
-}
-
-function rowToCustomRecord(row: BlogPostRow): CustomBlogPostRecord {
+function metadata(row: SummaryRow) {
   return {
     slug: row.slug,
     title: row.title,
     date: row.date,
-    category: normalizeCategory(row.category),
-    tags: parseTags(row.tags_json),
+    category: row.category,
+    tags: JSON.parse(row.tags_json) as string[],
     summary: row.summary,
-    markdown: row.markdown,
-    readingTime: row.reading_time || estimateReadingTime(row.markdown),
-    createdAt: toIso(row.created_at),
-    updatedAt: toIso(row.updated_at),
+    readingTime: row.reading_time,
+    ...(row.featured ? { featured: true } : {}),
+    ...(row.related_tutoring_json
+      ? { relatedTutoring: JSON.parse(row.related_tutoring_json) as BlogPost["relatedTutoring"] }
+      : {}),
   };
 }
 
-function recordToBlogPost(rec: CustomBlogPostRecord): BlogPost {
-  const parts = rec.date.split("-");
-  const year = parts[0] || String(new Date().getFullYear());
-  const monthDay =
-    parts.length >= 3 ? `${parts[1]}.${parts[2]}` : rec.date.slice(5).replace("-", ".");
-
+function summary(row: SummaryRow): BlogPostSummary {
   return {
-    slug: rec.slug,
-    title: rec.title,
-    date: rec.date,
-    year,
-    monthDay,
-    category: rec.category,
-    tags: rec.tags,
-    readingTime: rec.readingTime,
-    summary: rec.summary,
-    blocks: parseMarkdownToBlocks(rec.markdown),
+    ...metadata(row),
+    year: row.date.slice(0, 4),
+    monthDay: row.date.slice(5).replace("-", "."),
   };
 }
 
-export async function listCustomBlogPosts(
-  request?: Request,
-): Promise<CustomBlogPostRecord[]> {
-  const d1 = await getD1FromRequest(request);
-  if (d1) {
-    await ensureD1BlogTable(d1);
-    const res = await d1
-      .prepare(
-        `SELECT slug, title, date, category, tags_json, summary, markdown, reading_time, created_at, updated_at
-         FROM blog_posts
-         ORDER BY date DESC, created_at DESC`,
-      )
-      .all<BlogPostRow>();
-    return (res.results ?? []).map(rowToCustomRecord);
-  }
-
-  const { getSql } = await import("@/lib/db");
-  const sql = await getSql();
-  const rows = await sql<BlogPostRow>`
-    SELECT slug, title, date, category, tags_json, summary, markdown, reading_time, created_at, updated_at
-    FROM blog_posts
-    ORDER BY date DESC, created_at DESC
-  `;
-  return rows.map(rowToCustomRecord);
+function publicPost(row: PostRow): BlogPost {
+  return { ...summary(row), blocks: parseMarkdownToBlocks(row.markdown) };
 }
 
-export async function listAllBlogPosts(request?: Request): Promise<BlogPost[]> {
-  let customRecords: CustomBlogPostRecord[] = [];
-  try {
-    customRecords = await listCustomBlogPosts(request);
-  } catch (err) {
-    console.error("[blog-store] Failed to read DB posts, falling back to static:", err);
-  }
-
-  const bySlug = new Map<string, BlogPost>();
-  for (const post of STATIC_BLOG_POSTS) {
-    bySlug.set(post.slug, post);
-  }
-  for (const rec of customRecords) {
-    bySlug.set(rec.slug, recordToBlogPost(rec));
-  }
-
-  return Array.from(bySlug.values()).sort((a, b) => b.date.localeCompare(a.date));
+function editRecord(row: PostRow): BlogPostRecord {
+  return {
+    ...metadata(row),
+    markdown: row.markdown,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
 }
 
-export async function getMergedBlogPostBySlug(
-  slug: string,
-  request?: Request,
-): Promise<BlogPost | null> {
-  const all = await listAllBlogPosts(request);
-  return all.find((p) => p.slug === slug) ?? null;
+async function readRows<T>(request: Request, columns: string): Promise<T[]> {
+  const db = await database(request);
+  const { results } = await db
+    .prepare(`SELECT ${columns} FROM blog_posts ORDER BY ${order}`)
+    .all<T>();
+  return results;
 }
 
-export async function upsertBlogPost(
-  input: UpsertBlogPostInput,
-  request?: Request,
-): Promise<CustomBlogPostRecord> {
-  const today = new Date().toISOString().slice(0, 10);
-  const date =
-    input.date && /^\d{4}-\d{2}-\d{2}$/.test(input.date.trim())
-      ? input.date.trim()
-      : today;
+export async function listBlogIndex(request: Request) {
+  return (await readRows<SummaryRow>(request, summaryColumns)).map(summary);
+}
+
+export async function listBlogPosts(request: Request) {
+  return (await readRows<PostRow>(request, postColumns)).map(publicPost);
+}
+
+export async function listAdminPosts(request: Request) {
+  return (await readRows<PostRow>(request, postColumns)).map(editRecord);
+}
+
+export async function getBlogArticle(slug: string, request: Request): Promise<BlogArticle | null> {
+  const db = await database(request);
+  // Compute neighbours in archive order without loading every article body.
+  const row = await db
+    .prepare(
+      `
+    WITH links AS (
+      SELECT slug, LAG(slug) OVER posts AS newer, LEAD(slug) OVER posts AS older
+      FROM blog_posts WINDOW posts AS (ORDER BY ${order})
+    )
+    SELECT p.*, n.slug AS prev_slug, n.title AS prev_title, o.slug AS next_slug, o.title AS next_title
+    FROM blog_posts p JOIN links l ON p.slug = l.slug
+    LEFT JOIN blog_posts n ON l.newer = n.slug
+    LEFT JOIN blog_posts o ON l.older = o.slug
+    WHERE p.slug = ?1`,
+    )
+    .bind(slug)
+    .first<
+      PostRow & {
+        prev_slug: string | null;
+        prev_title: string;
+        next_slug: string | null;
+        next_title: string;
+      }
+    >();
+  if (!row) return null;
+  return {
+    post: publicPost(row),
+    prev: row.prev_slug ? { slug: row.prev_slug, title: row.prev_title } : null,
+    next: row.next_slug ? { slug: row.next_slug, title: row.next_title } : null,
+  };
+}
+
+export async function saveBlogPost(
+  input: SavePostInput,
+  request: Request,
+): Promise<BlogPostRecord | null> {
+  const db = await database(request);
+  const now = new Date().toISOString();
+  const date = input.date || now.slice(0, 10);
   const title = input.title.trim();
   const markdown = input.markdown.trim();
-  const slug = makeSlug(input.slug?.trim() || title, date);
-  const category = normalizeCategory(input.category);
-  const tags = (input.tags ?? []).map((t) => t.trim()).filter(Boolean).slice(0, 8);
-  const tagsJson = JSON.stringify(tags);
-  const summary = input.summary?.trim() || extractSummary(markdown);
-  const readingTime = estimateReadingTime(markdown);
-  const nowIso = new Date().toISOString();
+  const values = [
+    title,
+    date,
+    input.category,
+    JSON.stringify([...new Set((input.tags ?? []).map((t) => t.trim()).filter(Boolean))]),
+    input.summary?.trim() || extractSummary(markdown),
+    markdown,
+    estimateReadingTime(markdown),
+    now,
+  ];
+  const featured = input.featured ? 1 : 0;
+  const tutoring = input.relatedTutoring ? JSON.stringify(input.relatedTutoring) : null;
 
-  const d1 = await getD1FromRequest(request);
-  if (d1) {
-    await ensureD1BlogTable(d1);
-    await d1
+  if (input.slug) {
+    // A stale editing tab must never recreate a deleted article.
+    const row = await db
       .prepare(
-        `INSERT INTO blog_posts (slug, title, date, category, tags_json, summary, markdown, reading_time, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
-         ON CONFLICT(slug) DO UPDATE SET
-           title = excluded.title,
-           date = excluded.date,
-           category = excluded.category,
-           tags_json = excluded.tags_json,
-           summary = excluded.summary,
-           markdown = excluded.markdown,
-           reading_time = excluded.reading_time,
-           updated_at = excluded.updated_at`,
+        `
+      UPDATE blog_posts SET title = ?1, date = ?2, category = ?3, tags_json = ?4,
+        summary = ?5, markdown = ?6, reading_time = CASE WHEN markdown = ?6 THEN reading_time ELSE ?7 END,
+        updated_at = ?8, featured = COALESCE(?9, featured),
+        related_tutoring_json = CASE WHEN ?10 THEN ?11 ELSE related_tutoring_json END
+      WHERE slug = ?12 AND (?13 IS NULL OR updated_at = ?13)
+      RETURNING ${postColumns}`,
       )
-      .bind(slug, title, date, category, tagsJson, summary, markdown, readingTime, nowIso)
-      .run();
-
-    const row = await d1
-      .prepare(
-        `SELECT slug, title, date, category, tags_json, summary, markdown, reading_time, created_at, updated_at
-         FROM blog_posts WHERE slug = ?1`,
+      .bind(
+        ...values,
+        input.featured == null ? null : featured,
+        Number(input.relatedTutoring !== undefined),
+        tutoring,
+        input.slug,
+        input.updatedAt ?? null,
       )
-      .bind(slug)
-      .first<BlogPostRow>();
-    if (!row) throw new Error("保存文章失败");
-    return rowToCustomRecord(row);
+      .first<PostRow>();
+    return row && editRecord(row);
   }
 
-  const { getSql } = await import("@/lib/db");
-  const sql = await getSql();
-  const rows = await sql<BlogPostRow>`
-    INSERT INTO blog_posts (slug, title, date, category, tags_json, summary, markdown, reading_time, created_at, updated_at)
-    VALUES (${slug}, ${title}, ${date}, ${category}, ${tagsJson}, ${summary}, ${markdown}, ${readingTime}, NOW(), NOW())
-    ON CONFLICT (slug) DO UPDATE SET
-      title = EXCLUDED.title,
-      date = EXCLUDED.date,
-      category = EXCLUDED.category,
-      tags_json = EXCLUDED.tags_json,
-      summary = EXCLUDED.summary,
-      markdown = EXCLUDED.markdown,
-      reading_time = EXCLUDED.reading_time,
-      updated_at = NOW()
-    RETURNING slug, title, date, category, tags_json, summary, markdown, reading_time, created_at, updated_at
-  `;
-  return rowToCustomRecord(rows[0]);
+  // Similar titles can generate the same slug. Never overwrite a published post.
+  const slug = makeSlug(title, date);
+  const insert = db.prepare(`
+    INSERT INTO blog_posts (title, date, category, tags_json, summary, markdown, reading_time,
+      created_at, updated_at, featured, related_tutoring_json, slug)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9, ?10, ?11)
+    ON CONFLICT(slug) DO NOTHING RETURNING ${postColumns}`);
+  const create = (key: string) => insert.bind(...values, featured, tutoring, key).first<PostRow>();
+  const row = (await create(slug)) ?? (await create(`${slug}-${crypto.randomUUID().slice(0, 8)}`));
+  return row && editRecord(row);
 }
 
 export async function deleteBlogPost(
   slug: string,
-  request?: Request,
+  request: Request,
+  updatedAt?: string,
 ): Promise<boolean> {
-  const d1 = await getD1FromRequest(request);
-  if (d1) {
-    await ensureD1BlogTable(d1);
-    await d1.prepare(`DELETE FROM blog_posts WHERE slug = ?1`).bind(slug).run();
-    return true;
-  }
-
-  const { getSql } = await import("@/lib/db");
-  const sql = await getSql();
-  await sql`DELETE FROM blog_posts WHERE slug = ${slug}`;
-  return true;
+  const db = await database(request);
+  const row = await db
+    .prepare(
+      `DELETE FROM blog_posts WHERE slug = ?1 AND (?2 IS NULL OR updated_at = ?2) RETURNING slug`,
+    )
+    .bind(slug, updatedAt ?? null)
+    .first();
+  return row !== null;
 }

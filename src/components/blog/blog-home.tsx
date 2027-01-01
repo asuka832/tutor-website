@@ -1,12 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { blogIdentity } from "@/lib/blog-content";
+import { blogIdentity, type BlogPostSummary } from "@/lib/blog-content";
 import { blogStrings, formatCategory, useBlogLocale } from "@/lib/blog-i18n";
 import { profile } from "@/lib/content";
-import { useBlogPosts } from "@/lib/use-blog-posts";
 
-export function BlogHome() {
-  const { posts: blogPosts } = useBlogPosts();
+export function BlogHome({ blogPosts }: { blogPosts: BlogPostSummary[] }) {
   const { locale } = useBlogLocale();
   const t = blogStrings[locale];
 
@@ -76,6 +74,9 @@ export function BlogHome() {
           </Link>
         </div>
 
+        {blogPosts.length === 0 ? (
+          <p className="mt-6 text-sm text-[var(--fg-muted)]">{t.noPosts}</p>
+        ) : null}
         <ul className="mt-6 space-y-1">
           {blogPosts.map((post) => (
             <li key={post.slug}>

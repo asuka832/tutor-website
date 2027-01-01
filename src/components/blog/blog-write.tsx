@@ -1,33 +1,10 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  ArrowUpRight,
-  Check,
-  Eye,
-  FileUp,
-  Lock,
-  LogOut,
-  Pencil,
-  Plus,
-  Trash2,
-} from "lucide-react";
-import { type BlogCategory } from "@/lib/blog-content";
+import { ArrowUpRight, Check, Eye, FileUp, Lock, LogOut, Pencil, Plus, Trash2 } from "lucide-react";
+import type { BlogCategory, BlogPostRecord } from "@/lib/blog-content";
 import { parseMarkdownToBlocks } from "@/lib/blog-markdown";
-import { invalidateBlogPostsCache } from "@/lib/use-blog-posts";
+import { PostBlockRenderer } from "./blog-post-detail";
 import { cn } from "@/lib/utils";
-
-type CustomPostItem = {
-  slug: string;
-  title: string;
-  date: string;
-  category: BlogCategory;
-  tags: string[];
-  summary: string;
-  markdown: string;
-  readingTime: string;
-  createdAt: string;
-  updatedAt: string;
-};
 
 const CATEGORIES: readonly BlogCategory[] = ["生活随笔", "讲题笔记", "生信与代码"];
 
@@ -46,11 +23,16 @@ export function BlogWritePage() {
   const [authBusy, setAuthBusy] = useState(false);
 
   const [tab, setTab] = useState<"compose" | "manage">("compose");
-  const [customPosts, setCustomPosts] = useState<CustomPostItem[]>([]);
+  const [posts, setPosts] = useState<BlogPostRecord[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(false);
+  const [listError, setListError] = useState("");
+  const [deleting, setDeleting] = useState<string | null>(null);
 
   // Composer fields
-  const [editingSlug, setEditingSlug] = useState<string | null>(null);
+  const [editing, setEditing] = useState<BlogPostRecord | null>(null);
+  const [summary, setSummary] = useState("");
+  const [tutoring, setTutoring] = useState<BlogPostRecord["relatedTutoring"]>();
+  const editingSlug = editing?.slug;
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<BlogCategory>("生活随笔");
   const [tagsText, setTagsText] = useState("");
@@ -67,21 +49,31 @@ export function BlogWritePage() {
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const listRequest = useRef<AbortController | null>(null);
 
-  async function loadCustomPosts() {
+  async function loadPosts() {
+    listRequest.current?.abort();
+    const controller = new AbortController();
+    listRequest.current = controller;
     setLoadingPosts(true);
+    setListError("");
     try {
-      const res = await fetch("/api/blog/admin/posts", { cache: "no-store" });
+      const res = await fetch("/api/blog/admin/posts", {
+        cache: "no-store",
+        signal: controller.signal,
+      });
       if (res.status === 401) {
         setAuthState("guest");
         return;
       }
-      if (res.ok) {
-        const data = (await res.json()) as { posts?: CustomPostItem[] };
-        setCustomPosts(data.posts ?? []);
-      }
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      if (!Array.isArray(data.posts)) throw new Error();
+      setPosts(data.posts);
+    } catch {
+      if (!controller.signal.aborted) setListError("暂时无法读取文章，请重试。");
     } finally {
-      setLoadingPosts(false);
+      if (!controller.signal.aborted) setLoadingPosts(false);
     }
   }
 
@@ -91,7 +83,7 @@ export function BlogWritePage() {
       .then((data: { authenticated?: boolean }) => {
         if (data.authenticated) {
           setAuthState("authed");
-          void loadCustomPosts();
+          void loadPosts();
         } else {
           setAuthState("guest");
         }
@@ -117,7 +109,7 @@ export function BlogWritePage() {
       if (res.ok && data.authenticated) {
         setPassword("");
         setAuthState("authed");
-        void loadCustomPosts();
+        void loadPosts();
       } else {
         setAuthError(data.error ?? "口令不正确");
       }
@@ -129,13 +121,18 @@ export function BlogWritePage() {
   }
 
   async function handleLogout() {
+    listRequest.current?.abort();
     await fetch("/api/tutoring/admin/session", { method: "DELETE" }).catch(() => {});
     setAuthState("guest");
-    setCustomPosts([]);
+    setPosts([]);
+    resetComposer();
+    setTab("compose");
   }
 
   function resetComposer() {
-    setEditingSlug(null);
+    setEditing(null);
+    setSummary("");
+    setTutoring(undefined);
     setTitle("");
     setCategory("生活随笔");
     setTagsText("");
@@ -145,8 +142,10 @@ export function BlogWritePage() {
     setStatusMessage(null);
   }
 
-  function startEdit(post: CustomPostItem) {
-    setEditingSlug(post.slug);
+  function startEdit(post: BlogPostRecord) {
+    setEditing(post);
+    setSummary(post.summary);
+    setTutoring(post.relatedTutoring);
     setTitle(post.title);
     setCategory(post.category);
     setTagsText(post.tags.join(" "));
@@ -215,7 +214,11 @@ export function BlogWritePage() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          slug: editingSlug ?? undefined,
+          slug: editingSlug,
+          updatedAt: editing?.updatedAt,
+          summary,
+          relatedTutoring: tutoring ?? null,
+          featured: editing?.featured ?? false,
           title: title.trim(),
           date,
           category,
@@ -224,7 +227,7 @@ export function BlogWritePage() {
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
-        post?: CustomPostItem;
+        post?: BlogPostRecord;
         error?: string;
       };
       if (res.status === 401) {
@@ -236,11 +239,10 @@ export function BlogWritePage() {
         return;
       }
 
-      invalidateBlogPostsCache();
-      await loadCustomPosts();
+      void loadPosts();
       const savedSlug = data.post.slug;
       const wasEditing = Boolean(editingSlug);
-      setEditingSlug(savedSlug);
+      setEditing(data.post);
       setStatusMessage({
         type: "ok",
         text: wasEditing ? "已更新文章" : "发布成功",
@@ -253,19 +255,31 @@ export function BlogWritePage() {
     }
   }
 
-  async function handleDelete(slug: string, postTitle: string) {
-    if (!window.confirm(`确定删除《${postTitle}》吗？`)) return;
-    const res = await fetch(`/api/blog/admin/posts/${encodeURIComponent(slug)}`, {
-      method: "DELETE",
-    });
-    if (res.status === 401) {
-      setAuthState("guest");
-      return;
-    }
-    if (res.ok) {
-      invalidateBlogPostsCache();
-      setCustomPosts((prev) => prev.filter((p) => p.slug !== slug));
-      if (editingSlug === slug) resetComposer();
+  async function handleDelete(post: BlogPostRecord) {
+    if (deleting || !window.confirm(`确定删除《${post.title}》吗？删除后将无法恢复。`)) return;
+    setDeleting(post.slug);
+    setListError("");
+    try {
+      const res = await fetch(`/api/blog/admin/posts/${encodeURIComponent(post.slug)}`, {
+        method: "DELETE",
+        headers: { "x-post-updated-at": post.updatedAt },
+      });
+      if (res.status === 401) {
+        setAuthState("guest");
+        return;
+      }
+      if (!res.ok) {
+        setListError(
+          res.status === 409 ? "文章已被修改或删除，请刷新列表。" : "删除失败，请重试。",
+        );
+        return;
+      }
+      setPosts((prev) => prev.filter((p) => p.slug !== post.slug));
+      if (editingSlug === post.slug) resetComposer();
+    } catch {
+      setListError("网络异常，请刷新列表确认删除结果。");
+    } finally {
+      setDeleting(null);
     }
   }
 
@@ -284,11 +298,9 @@ export function BlogWritePage() {
           <Lock className="size-3.5" />
           <span>WRITER</span>
         </div>
-        <h1 className="mt-3 text-2xl font-bold tracking-tight text-[var(--fg-heading)]">
-          写文章入口
-        </h1>
+        <h1 className="mt-3 text-2xl font-bold tracking-tight text-[var(--fg-heading)]">写作台</h1>
         <p className="mt-2 text-sm text-[var(--fg-muted)]">
-          输入站长口令后即可在手机或电脑上直接发文章，登录态自动保持 7 天。
+          输入站长口令即可发布、编辑和删除文章。登录状态保留 7 天。
         </p>
 
         <form onSubmit={handleLogin} className="mt-7 space-y-4">
@@ -301,9 +313,7 @@ export function BlogWritePage() {
             className="w-full rounded-md border border-[var(--border-strong)] bg-transparent px-3.5 py-2.5 text-base text-[var(--fg-heading)] placeholder:text-[var(--fg-subtle)] focus:border-[var(--fg-heading)] focus:outline-none"
           />
 
-          {authError ? (
-            <p className="text-xs text-red-500">{authError}</p>
-          ) : null}
+          {authError ? <p className="text-xs text-red-500">{authError}</p> : null}
 
           <button
             type="submit"
@@ -338,7 +348,11 @@ export function BlogWritePage() {
           </button>
           <button
             type="button"
-            onClick={() => setTab("manage")}
+            disabled={submitting || !!deleting}
+            onClick={() => {
+              setTab("manage");
+              void loadPosts();
+            }}
             className={cn(
               "inline-flex items-baseline gap-1 text-sm transition-colors",
               tab === "manage"
@@ -346,9 +360,9 @@ export function BlogWritePage() {
                 : "text-[var(--fg-muted)] hover:text-[var(--fg-heading)]",
             )}
           >
-            <span>已上传</span>
+            <span>全部文章</span>
             <sup className="font-mono text-[10px] opacity-65 tabular-nums">
-              {customPosts.length}
+              {loadingPosts || listError ? "…" : posts.length}
             </sup>
           </button>
         </div>
@@ -357,7 +371,11 @@ export function BlogWritePage() {
           {editingSlug ? (
             <button
               type="button"
-              onClick={resetComposer}
+              disabled={submitting}
+              onClick={() => {
+                resetComposer();
+                setTab("compose");
+              }}
               className="inline-flex items-center gap-1 text-xs text-[var(--fg-muted)] hover:text-[var(--fg-heading)]"
             >
               <Plus className="size-3.5" />
@@ -418,6 +436,7 @@ export function BlogWritePage() {
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
+                required
                 aria-label="发布日期"
                 className="rounded-md border border-[var(--border-hairline)] bg-transparent px-2 py-1 font-mono text-xs text-[var(--fg-muted)] focus:border-[var(--fg-heading)] focus:text-[var(--fg-heading)] focus:outline-none"
               />
@@ -451,6 +470,65 @@ export function BlogWritePage() {
             />
           </div>
 
+          <input
+            aria-label="文章摘要"
+            type="text"
+            maxLength={240}
+            value={summary}
+            onChange={(e) => setSummary(e.target.value)}
+            placeholder="文章摘要（留空时从正文提取）"
+            className="w-full border-b border-[var(--border-hairline)] bg-transparent py-1.5 text-sm text-[var(--fg-body)] placeholder:text-[var(--fg-subtle)] focus:border-[var(--fg-heading)] focus:outline-none"
+          />
+
+          <div className="space-y-3 text-sm">
+            <label className="inline-flex items-center gap-2 text-[var(--fg-muted)]">
+              <input
+                type="checkbox"
+                checked={!!tutoring}
+                onChange={(e) =>
+                  setTutoring(
+                    e.target.checked ? { label: "", description: "", hash: "notes" } : undefined,
+                  )
+                }
+              />
+              文末显示家教入口
+            </label>
+            {tutoring ? (
+              <div className="grid gap-3 rounded-md border border-[var(--border-hairline)] p-4">
+                <input
+                  required
+                  maxLength={120}
+                  aria-label="家教入口标题"
+                  placeholder="入口标题"
+                  value={tutoring.label}
+                  onChange={(e) => setTutoring({ ...tutoring, label: e.target.value })}
+                  className="min-w-0 border-b border-[var(--border-hairline)] bg-transparent py-1.5"
+                />
+                <input
+                  maxLength={240}
+                  aria-label="家教入口说明"
+                  placeholder="入口说明（可选）"
+                  value={tutoring.description}
+                  onChange={(e) => setTutoring({ ...tutoring, description: e.target.value })}
+                  className="min-w-0 border-b border-[var(--border-hairline)] bg-transparent py-1.5"
+                />
+                <select
+                  aria-label="家教入口位置"
+                  value={tutoring.hash ?? ""}
+                  onChange={(e) => setTutoring({ ...tutoring, hash: e.target.value || undefined })}
+                  className="bg-[var(--bg-surface)] py-1"
+                >
+                  <option value="">家教首页</option>
+                  <option value="notes">公开讲义</option>
+                  <option value="subjects">学科讲义</option>
+                  <option value="contact">联系与预约</option>
+                  <option value="profile">个人简介</option>
+                  <option value="labs">互动实验</option>
+                </select>
+              </div>
+            ) : null}
+          </div>
+
           {/* Quick-insert toolbar + Preview switch */}
           <div className="flex items-center justify-between gap-2 pt-1">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -482,6 +560,13 @@ export function BlogWritePage() {
               >
                 代码块
               </button>
+              <button
+                type="button"
+                onClick={() => insertSnippet("\n> [!NOTE] 提示\n> ")}
+                className="rounded border border-[var(--border-hairline)] px-2 py-1 font-mono text-[11px] text-[var(--fg-muted)] hover:text-[var(--fg-heading)]"
+              >
+                提示框
+              </button>
             </div>
 
             <button
@@ -503,55 +588,7 @@ export function BlogWritePage() {
           {previewMode ? (
             <div className="min-h-[280px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
               {previewBlocks.length > 0 ? (
-                previewBlocks.map((block, idx) => {
-                  if (block.type === "heading") {
-                    return (
-                      <h2
-                        key={idx}
-                        className="mt-5 mb-2 text-lg font-semibold text-[var(--fg-heading)] first:mt-0"
-                      >
-                        {block.text}
-                      </h2>
-                    );
-                  }
-                  if (block.type === "quote") {
-                    return (
-                      <blockquote
-                        key={idx}
-                        className="my-4 border-l-2 border-[var(--border-strong)] pl-3 text-sm text-[var(--fg-heading)]/90 italic"
-                      >
-                        {block.text}
-                      </blockquote>
-                    );
-                  }
-                  if (block.type === "list") {
-                    return (
-                      <ul key={idx} className="my-3 list-disc space-y-1 pl-5 text-sm">
-                        {block.items.map((item, j) => (
-                          <li key={j}>{item}</li>
-                        ))}
-                      </ul>
-                    );
-                  }
-                  if (block.type === "code") {
-                    return (
-                      <pre
-                        key={idx}
-                        className="my-4 overflow-x-auto rounded bg-[var(--code-bg)] p-3 font-mono text-xs text-[var(--fg-heading)]"
-                      >
-                        <code>{block.content}</code>
-                      </pre>
-                    );
-                  }
-                  if (block.type === "paragraph") {
-                    return (
-                      <p key={idx} className="my-3 text-[15px] leading-[1.85]">
-                        {block.text}
-                      </p>
-                    );
-                  }
-                  return null;
-                })
+                previewBlocks.map((block, idx) => <PostBlockRenderer key={idx} block={block} />)
               ) : (
                 <p className="text-sm text-[var(--fg-subtle)]">正文还是空的…</p>
               )}
@@ -602,11 +639,7 @@ export function BlogWritePage() {
               disabled={submitting || !title.trim() || !markdown.trim()}
               className="flex-1 rounded-md bg-[var(--fg-heading)] py-3 text-sm font-medium text-[var(--bg-canvas)] transition-opacity hover:opacity-90 disabled:opacity-40 sm:flex-none sm:px-8"
             >
-              {submitting
-                ? "保存中…"
-                : editingSlug
-                  ? "保存修改"
-                  : "发布文章"}
+              {submitting ? "保存中…" : editingSlug ? "保存修改" : "发布文章"}
             </button>
 
             {editingSlug ? (
@@ -621,17 +654,20 @@ export function BlogWritePage() {
           </div>
         </form>
       ) : (
-        /* Manage Uploaded Posts */
+        /* Manage all published posts */
         <div className="mt-6">
-          {loadingPosts ? (
-            <p className="py-12 text-center text-sm text-[var(--fg-muted)]">
-              加载中…
-            </p>
-          ) : customPosts.length === 0 ? (
+          {listError ? (
+            <div role="alert" className="py-12 text-center text-sm text-[var(--fg-muted)]">
+              <p>{listError}</p>
+              <button type="button" onClick={loadPosts} className="garden-link mt-3">
+                刷新列表
+              </button>
+            </div>
+          ) : loadingPosts ? (
+            <p className="py-12 text-center text-sm text-[var(--fg-muted)]">加载中…</p>
+          ) : posts.length === 0 ? (
             <div className="py-14 text-center">
-              <p className="text-sm text-[var(--fg-muted)]">
-                还没有通过写作台上传的文章。
-              </p>
+              <p className="text-sm text-[var(--fg-muted)]">还没有发布文章。</p>
               <button
                 type="button"
                 onClick={() => setTab("compose")}
@@ -642,13 +678,13 @@ export function BlogWritePage() {
             </div>
           ) : (
             <ul className="divide-y divide-[var(--border-hairline)]">
-              {customPosts.map((post) => (
+              {posts.map((post) => (
                 <li
                   key={post.slug}
                   className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-[15.5px] font-medium text-[var(--fg-heading)]">
+                    <p className="text-[15.5px] font-medium break-words text-[var(--fg-heading)]">
                       {post.title}
                     </p>
                     <p className="mt-0.5 font-mono text-xs text-[var(--fg-muted)]">
@@ -668,18 +704,19 @@ export function BlogWritePage() {
                     <button
                       type="button"
                       onClick={() => startEdit(post)}
-                      className="inline-flex items-center gap-1 text-[var(--fg-muted)] hover:text-[var(--fg-heading)]"
+                      className="inline-flex min-h-10 items-center gap-1 text-[var(--fg-muted)] hover:text-[var(--fg-heading)]"
                     >
                       <Pencil className="size-3" />
                       <span>编辑</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDelete(post.slug, post.title)}
-                      className="inline-flex items-center gap-1 text-[var(--fg-muted)] hover:text-red-500"
+                      disabled={!!deleting}
+                      onClick={() => handleDelete(post)}
+                      className="inline-flex min-h-10 items-center gap-1 text-[var(--fg-muted)] hover:text-red-500"
                     >
                       <Trash2 className="size-3" />
-                      <span>删除</span>
+                      <span>{deleting === post.slug ? "删除中…" : "删除"}</span>
                     </button>
                   </div>
                 </li>

@@ -1,8 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ArrowUpRight, Lock } from "lucide-react";
+import { ArrowRight, Lock } from "lucide-react";
 import { blogIdentity, type BlogPostSummary } from "@/lib/blog-content";
 import { blogStrings, formatCategory, useBlogLocale } from "@/lib/blog-i18n";
-import { profile } from "@/lib/content";
 
 export function BlogHome({ blogPosts }: { blogPosts: BlogPostSummary[] }) {
   const { locale } = useBlogLocale();
@@ -21,16 +20,6 @@ export function BlogHome({ blogPosts }: { blogPosts: BlogPostSummary[] }) {
 
         <div className="mt-7 space-y-4 text-[15.5px] leading-[1.85] text-[var(--fg-body)]">
           <p>{t.homeBio1}</p>
-
-          <p>
-            {t.homeBio3Prefix}
-            {locale === "zh" ? " " : ""}
-            <Link to="/tutoring" className="garden-link inline-flex items-baseline gap-0.5">
-              <span>{t.homeBio3Link}</span>
-              <ArrowUpRight className="inline size-3.5 translate-y-[1px] opacity-60" />
-            </Link>
-            {t.homeBio3Suffix}
-          </p>
         </div>
 
         {/* Quiet inline links */}
@@ -42,12 +31,6 @@ export function BlogHome({ blogPosts }: { blogPosts: BlogPostSummary[] }) {
             <span>{t.allPosts}</span>
             <ArrowRight className="size-3.5 opacity-60" />
           </Link>
-          <a
-            href={`mailto:${profile.email}`}
-            className="transition-colors hover:text-[var(--fg-heading)]"
-          >
-            {profile.email}
-          </a>
         </div>
       </section>
 

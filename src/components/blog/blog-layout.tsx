@@ -313,7 +313,7 @@ export function BlogFooter() {
           onClick={handleSecretEntry}
           className="font-mono tracking-tight select-none"
         >
-          2025–2026 © {blogIdentity.handle}
+          25-27 © {blogIdentity.handle}
         </p>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

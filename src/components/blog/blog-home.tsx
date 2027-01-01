@@ -1,9 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Lock } from "lucide-react";
+import { DailyQuoteCard } from "@/components/blog/daily-quote-card";
 import { blogIdentity, type BlogPostSummary } from "@/lib/blog-content";
 import { blogStrings, formatCategory, useBlogLocale } from "@/lib/blog-i18n";
+import type { DailyQuote } from "@/lib/daily-quote";
 
-export function BlogHome({ blogPosts }: { blogPosts: BlogPostSummary[] }) {
+export function BlogHome({
+  blogPosts,
+  dailyQuote,
+}: {
+  blogPosts: BlogPostSummary[];
+  dailyQuote: DailyQuote;
+}) {
   const { locale } = useBlogLocale();
   const t = blogStrings[locale];
 
@@ -32,6 +40,8 @@ export function BlogHome({ blogPosts }: { blogPosts: BlogPostSummary[] }) {
             <ArrowRight className="size-3.5 opacity-60" />
           </Link>
         </div>
+
+        <DailyQuoteCard quote={dailyQuote} locale={locale} />
       </section>
 
       <hr className="my-12 w-12 border-0 border-t border-[var(--border-strong)]" />

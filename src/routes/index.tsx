@@ -1,10 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { BlogHome } from "@/components/blog/blog-home";
 import { BlogShell } from "@/components/blog/blog-layout";
-import { loadBlogIndex } from "@/lib/blog-loaders";
+import { loadBlogIndex, loadDailyQuote } from "@/lib/blog-loaders";
 
 export const Route = createFileRoute("/")({
-  loader: () => loadBlogIndex(),
+  loader: async () => {
+    const [blogPosts, dailyQuote] = await Promise.all([
+      loadBlogIndex(),
+      loadDailyQuote(),
+    ]);
+    return { blogPosts, dailyQuote };
+  },
   gcTime: 0,
   headers: () => ({ "cache-control": "no-store" }),
   head: () => ({
@@ -20,9 +26,10 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
+  const { blogPosts, dailyQuote } = Route.useLoaderData();
   return (
     <BlogShell>
-      <BlogHome blogPosts={Route.useLoaderData()} />
+      <BlogHome blogPosts={blogPosts} dailyQuote={dailyQuote} />
     </BlogShell>
   );
 }
